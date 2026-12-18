@@ -1,0 +1,55 @@
+/* marcas.css */
+
+.marcas-app {
+    gap: 18px;
+}
+
+.marcas-lista {
+    overflow: hidden;
+}
+
+.marcas-lista .linha-lista:last-child {
+    border-bottom: none;
+}
+
+.marcas-contador {
+    display: inline-flex;
+    align-items: center;
+    min-height: 30px;
+    padding: 0 10px;
+    border-radius: var(--raio-pastilha);
+    background: var(--superficie-2);
+    color: var(--texto-secundario);
+    font-size: 12px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.marcas-dica {
+    text-align: center;
+    font-size: 13px;
+    color: var(--texto-secundario);
+}
+
+@media (max-width: 380px) {
+    .marcas-contador {
+        font-size: 11px;
+        padding: 0 8px;
+    }
+
+    .linha-lista__nome {
+        font-size: 15px;
+    }
+}
+
+@media (min-width: 900px) {
+    .marcas-app {
+        gap: 26px;
+        padding-top: 40px;
+    }
+
+    .marcas-lista {
+        max-width: 560px;
+        margin-inline: auto;
+    }
+}

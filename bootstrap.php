@@ -1,0 +1,27 @@
+<?php
+/**
+ * bootstrap.php — único ponto de entrada de dependências do ETRIP.
+ * Define a raiz do projeto e carrega helpers, modelos e serviços usados
+ * pelas páginas em public/. Nenhuma credencial fica aqui.
+ */
+
+define('ETRIP_RAIZ', __DIR__);
+
+require_once ETRIP_RAIZ . '/src/auth.php';
+require_once ETRIP_RAIZ . '/src/Infra/Query.php';
+
+// Modelos legados: ainda usados pelo Resultado.php e por algumas telas.
+require_once ETRIP_RAIZ . '/App/data/CarroModel.php';
+require_once ETRIP_RAIZ . '/App/data/CidadeModel.php';
+require_once ETRIP_RAIZ . '/App/data/PostoModel.php';
+require_once ETRIP_RAIZ . '/App/data/ConfigModel.php';
+
+// Modelos e serviços da interface mobile-first.
+require_once ETRIP_RAIZ . '/src/Modelos/CarroModel.php';
+require_once ETRIP_RAIZ . '/src/Modelos/HistoricoModel.php';
+require_once ETRIP_RAIZ . '/src/Servicos/CalculoServico.php';
+require_once ETRIP_RAIZ . '/src/Servicos/CidadeServico.php';
+
+// Helpers de visualização (funções apenas; HTML fica nos partials).
+require_once ETRIP_RAIZ . '/src/Views/icones.php';
+require_once ETRIP_RAIZ . '/src/Views/admin_comum.php';

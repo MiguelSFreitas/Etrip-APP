@@ -1,0 +1,358 @@
+/* mapa.css — casca do index.php (Etapa A) */
+
+.tela-mapa {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--fundo);
+}
+
+/* Placeholder preparado para o Leaflet (Etapa B) */
+#mapa {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+}
+
+.mapa-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background:
+        repeating-linear-gradient(0deg, transparent 0 38px, color-mix(in srgb, var(--primaria) 8%, transparent) 38px 39px),
+        repeating-linear-gradient(90deg, transparent 0 38px, color-mix(in srgb, var(--primaria) 8%, transparent) 38px 39px),
+        radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--primaria) 12%, transparent), transparent 62%),
+        var(--fundo);
+}
+
+.mapa-placeholder__texto {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 22px;
+    border-radius: var(--raio-pastilha);
+    background: color-mix(in srgb, var(--superficie) 88%, transparent);
+    color: var(--texto-secundario);
+    font-weight: 700;
+    box-shadow: var(--sombra);
+    backdrop-filter: blur(8px);
+}
+
+/* ---------- Topo ---------- */
+
+.topbar-mapa {
+    position: absolute;
+    z-index: 30;
+    top: calc(14px + env(safe-area-inset-top));
+    left: calc(16px + env(safe-area-inset-left));
+    right: calc(16px + env(safe-area-inset-right));
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    pointer-events: none;
+}
+
+.topbar-mapa__grupo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+}
+
+.topbar-mapa .botao {
+    pointer-events: auto;
+}
+
+/* ---------- Bottom sheet ---------- */
+
+.bottomsheet {
+    position: absolute;
+    z-index: 40;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 50dvh;
+    min-height: 340px;
+    max-height: 92dvh;
+    display: flex;
+    flex-direction: column;
+    background: var(--superficie);
+    border-radius: var(--raio-card-grande) var(--raio-card-grande) 0 0;
+    box-shadow: 0 -18px 48px -22px rgba(8, 31, 74, .55);
+    transition: height .4s var(--curva);
+    overflow: hidden;
+}
+
+.bottomsheet--recolhido {
+    height: 224px;
+    min-height: 224px;
+}
+
+.bottomsheet--expandido {
+    height: 92dvh;
+}
+
+.bottomsheet__alca {
+    width: 100%;
+    min-height: 34px;
+    display: grid;
+    place-items: center;
+    flex: none;
+}
+
+.bottomsheet__alca span {
+    width: 46px;
+    height: 5px;
+    border-radius: 99px;
+    background: var(--borda);
+}
+
+.bottomsheet__corpo {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding:
+        6px calc(20px + env(safe-area-inset-right))
+        calc(22px + env(safe-area-inset-bottom))
+        calc(20px + env(safe-area-inset-left));
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.busca-linha {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: none;
+}
+
+.busca-campo {
+    flex: 1;
+    min-width: 0;
+    min-height: 50px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 16px;
+    border-radius: var(--raio-pastilha);
+    background: var(--superficie-3);
+    border: 1px solid var(--borda);
+    color: var(--texto-secundario);
+    text-align: left;
+}
+
+.busca-campo__icone {
+    width: 26px;
+    height: 26px;
+    object-fit: contain;
+    flex: none;
+}
+
+.busca-campo__texto {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+}
+
+.busca-ajustes {
+    flex: none;
+    width: 50px;
+    height: 50px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--superficie-2);
+    color: var(--primaria-escura);
+}
+
+/* ---------- Card do carro ---------- */
+
+.cartao-carro {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 18px;
+    border-radius: var(--raio-card);
+    background: var(--superficie-3);
+    border: 1px solid var(--borda);
+}
+
+.cartao-carro__topo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.cartao-carro__nome {
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.2;
+}
+
+.cartao-carro__trocar {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--superficie-2);
+    color: var(--primaria-escura);
+}
+
+.cartao-carro__corpo {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.bateria-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.bateria-pct {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 26px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+.bateria-pct .icone {
+    color: var(--sucesso);
+}
+
+.bateria-legenda {
+    font-size: 13px;
+    color: var(--texto-secundario);
+}
+
+.cartao-carro__foto {
+    flex: none;
+    width: 42%;
+    max-width: 170px;
+    max-height: 96px;
+    object-fit: contain;
+}
+
+.cartao-carro .slider {
+    width: 100%;
+}
+
+/* ---------- Resultado dentro da folha ---------- */
+
+.resultado-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px;
+    border-radius: var(--raio-card);
+    background: var(--superficie-3);
+    border: 1px solid var(--borda);
+    border-left: 6px solid var(--sucesso);
+    animation: entrar-cima .4s var(--curva) both;
+}
+
+.resultado-card--alerta { border-left-color: var(--alerta); }
+.resultado-card--erro { border-left-color: var(--erro); }
+
+.resultado-titulo {
+    font-size: 20px;
+    font-weight: 800;
+}
+
+.resultado-card--alerta .resultado-titulo { color: var(--alerta); }
+.resultado-card--erro .resultado-titulo { color: var(--erro); }
+
+.resultado-dados {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 14px;
+}
+
+.resultado-dado {
+    display: flex;
+    flex-direction: column;
+}
+
+.resultado-dado__rotulo {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--texto-secundario);
+}
+
+.resultado-dado__valor {
+    font-weight: 800;
+}
+
+.resultado-posto {
+    padding: 14px;
+    border-radius: var(--raio-campo);
+    background: var(--superficie);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.resultado-posto__endereco {
+    font-size: 13px;
+    color: var(--texto-secundario);
+    word-break: break-word;
+}
+
+.aviso-visitante {
+    text-align: center;
+    font-size: 13px;
+    color: var(--texto-secundario);
+}
+
+.aviso-visitante a {
+    font-weight: 800;
+}
+
+/* ---------- Desktop: painel lateral esquerdo ---------- */
+
+@media (min-width: 900px) {
+    .topbar-mapa {
+        left: calc(424px + env(safe-area-inset-left));
+    }
+
+    #mapa {
+        left: 400px;
+    }
+
+    .bottomsheet {
+        left: 0;
+        right: auto;
+        top: 0;
+        bottom: 0;
+        width: 400px;
+        height: 100dvh !important;
+        min-height: 0;
+        max-height: none;
+        border-radius: 0;
+        border-right: 1px solid var(--borda);
+        box-shadow: 12px 0 40px -24px rgba(8, 31, 74, .6);
+    }
+
+    .bottomsheet__alca {
+        display: none;
+    }
+
+    .bottomsheet__corpo {
+        padding-top: calc(24px + env(safe-area-inset-top));
+        padding-bottom: calc(24px + env(safe-area-inset-bottom));
+    }
+}

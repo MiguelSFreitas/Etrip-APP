@@ -8,6 +8,33 @@ Projeto desenvolvido para a feira de tecnologia da escola — Ensino Médio Téc
 
 ---
 
+## Etapa A — casca mobile-first (branch `nova-fase`)
+
+> O conteúdo abaixo descreve a versão estável. Esta seção registra a camada nova, que mantém o cálculo e o banco existentes e não adiciona APIs externas, Leaflet, pagamento nem push.
+
+**Fluxo:** `login.php` → `marcas.php` → `modelos.php` → `index.php`. O login é **opcional**: o botão "Continuar sem login" entra como visitante sem exigir e-mail/senha. Histórico exige conta e redireciona para o login. No menu, "Início" leva ao planejador sem passar pela escolha de carro e "Histórico" só aparece para usuários logados. O carro escolhido fica salvo em `usuarios.carro_id` e é restaurado a cada login.
+
+**Telas e componentes**
+- `index.php`: casca do mapa com bottom sheet de 3 alturas (recolhido, médio, expandido); no desktop o painel vira coluna lateral de ~400px e o mapa ocupa o restante.
+- `assets/css/`: `tema.css` (paleta clara/escura), `base.css`, `login.css`, `marcas.css`, `modelos.css`, `mapa.css`. `style.css` permanece como fallback da versão antiga.
+- `assets/js/`: `tema.js`, `menu.js`, `bottomsheet.js`, `carrossel.js`, `calculo.js` — JavaScript puro.
+- Tema com 3 opções (`auto`, `claro`, `escuro`) via `data-tema` no `<html>`, aplicado antes do CSS para evitar flash. Preferência em `localStorage` (`etrip-tema`) e, quando logado, em `usuarios.tema`.
+- Menu em folha com Ajustes, ETRIP+ (vitrine), seu carro, notificações, aparência, ajuda e saída. Todas as folhas fecham com X, Esc, clique fora ou toque na alça; sem `alert()`/`confirm()`.
+- `api/calcular.php`: mesmo cálculo de sempre agora em JSON, usado pelo bottom sheet. Visitantes calculam; só usuários logados salvam no histórico (respeitando o modo teste).
+- `api/tema.php`: grava a aparência no perfil quando há login.
+- `historico.php`: **página** (não folha), mais simples; cards clicáveis reabrem a simulação com os mesmos parâmetros.
+- Painel admin separado por área: `admin.php` (visão geral, modo teste e usuários), `admin_marcas.php` (CRUD de marcas com logo) e `admin_carros.php` (CRUD de carros vinculados à marca); `admin_editar_carro.php` continua como edição detalhada. A logo da marca aparece em `marcas.php` e `modelos.php`.
+- `suporte.php`, `termos.php`, `privacidade.php`: páginas de ajuda. A privacidade cita localização como dado pessoal e a LGPD.
+- ETRIP+ mostra Rotas inteligentes, Estatísticas, Plano B e Status dos carregadores, com preços de R$ 5,90 no primeiro mês, R$ 11,90/mês depois e R$ 132,80/ano — tudo marcado como demonstração.
+
+**Banco (migração aplicada):** `SQL/migracao_v2.sql` cria `marcas`, vincula `carros.marca_id`, adiciona `conector`, `potencia_max_kw`, `carroceria`, `usuarios.tema/plano/plus_ate/carro_id` e coordenadas aproximadas em `historico_simulacoes`. Os campos antigos de texto permanecem para compatibilidade. Backup pré-migração fora do repositório. Valores de `conector`, carroceria e coordenadas são revisáveis no admin.
+
+**Para rodar:** `php -S 127.0.0.1:8000 router.php`. O roteador mantém as URLs antigas na raiz, entrega as páginas de `public/` e bloqueia acesso HTTP direto a `src/`, `App/`, `public/`, `SQL/`, `bootstrap.php` e `router.php`. `assets/`, `Resultado.php` e `api/` continuam acessíveis.
+
+**Etapa B (ainda não feita):** mapa real com Leaflet, OpenRouteService, Open Charge Map, cobrança e notificações push. Os botões correspondentes aparecem desabilitados com rótulo "em breve".
+
+---
+
 ## O que é o ETRIP
 
 O ETRIP ajuda donos de carro elétrico a planejar uma viagem, respondendo três perguntas principais:
@@ -89,33 +116,45 @@ UPDATE usuarios SET is_admin = 1 WHERE email = 'seuemail@exemplo.com';
 
 ## Estrutura de arquivos
 
+A Etapa A separa ponto de entrada, código e legado. As URLs públicas não mudaram: `router.php` traduz `/login.php`, `/admin.php`, `/api/*` etc. para os arquivos dentro de `public/`.
+
 ```
 etrip/
 │
-├── index.php              Tela principal — formulário (exige login)
-├── Resultado.php           Cálculo + HTML do resultado
-├── historico.php           Histórico de simulações (exige login)
-├── admin.php               Painel de administração (exige admin)
-├── login.php               Login
-├── cadastro.php             Criar conta
-├── logout.php               Encerrar sessão
-├── auth.php                 Funções de sessão/autenticação
-├── 404.php                  Página de erro personalizada
-├── router.php                Necessário pro php -S mostrar o 404 e proteger a raiz
+├── router.php              Roteador do php -S (mapeia URLs e bloqueia pastas internas)
+├── bootstrap.php           Carrega dependências comuns e define ETRIP_RAIZ
+├── Resultado.php           Cálculo antigo, mantido intacto
+├── auth.php                Compatibilidade do legado (aponta para src/auth.php)
 │
-├── css/style.css
-├── js/ (selects.js, sliders.js, tema.js)
-|             
-├── img/carrosimg/                Fotos dos carros e Logos
+├── public/                 Páginas acessíveis por HTTP
+│   ├── index.php           Mapa / planejador
+│   ├── login.php, cadastro.php, logout.php
+│   ├── marcas.php, modelos.php, historico.php, 404.php
+│   ├── admin/              index.php (admin.php), marcas.php, carros.php, carro-editar.php
+│   ├── ajuda/              suporte.php, termos.php, privacidade.php
+│   └── api/                calcular.php, tema.php
 │
-└── App/
-    ├── classes/ (Carro.php, PostoRecarga.php — opcionais, não usadas ainda)
-    └── data/
-        ├── Query.php        Conexão PDO com o MySQL
-        ├── CarroModel.php      Busca carros no banco
-        ├── PostoModel.php      Busca postos no banco
-        ├── CidadeModel.php     Cidades + distâncias (continua em array)
-        └── ConfigModel.php     Modo teste e outras configurações
+├── src/                    Código da Etapa A
+│   ├── auth.php            Sessão, visitante, carro e plano
+│   ├── Infra/Query.php     Conexão PDO com o MySQL
+│   ├── Modelos/            CarroModel.php, HistoricoModel.php
+│   ├── Servicos/           CalculoServico.php, CidadeServico.php
+│   └── Views/              head.php, menu.php, icones.php, rodape.php,
+│                           voltar_inicio.php, admin_comum.php
+│
+├── App/                    Legado usado por Resultado.php (não mexer)
+│   ├── classes/            Carro.php, PostoRecarga.php
+│   └── data/               Query.php (ponte para src/Infra), CarroModel,
+│                           PostoModel, CidadeModel, ConfigModel
+│
+├── assets/
+│   ├── css/                tema.css, base.css, login.css, marcas.css,
+│   │                       modelos.css, mapa.css, style.css (fallback)
+│   ├── js/                 tema.js, menu.js, bottomsheet.js, carrossel.js,
+│   │                       calculo.js, admin.js, selects.js, sliders.js
+│   └── img/                logos, carros/, marcas/, carrosimg/ (legado)
+│
+└── SQL/                    Schema, dados iniciais e migracao_v2.sql
 ```
 
 ---
