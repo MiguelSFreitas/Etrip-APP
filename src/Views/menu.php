@@ -69,14 +69,7 @@ $iniciais = strtoupper(mb_substr($nomeUsuario, 0, 1, 'UTF-8') ?: 'E');
         </button>
 
         <div class="cartao cartao--grande">
-            <a class="linha-lista" href="index.php">
-                <span class="linha-lista__inicial"><?php echo icone('inicio'); ?></span>
-                <span class="linha-lista__corpo">
-                    <span class="linha-lista__nome">Início</span>
-                    <span class="linha-lista__detalhe">Voltar ao planejador</span>
-                </span>
-                <span class="linha-lista__seta"><?php echo icone('seta'); ?></span>
-            </a>
+           
 
             <?php if ($logado): ?>
                 <a class="linha-lista" href="historico.php">
