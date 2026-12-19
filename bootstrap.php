@@ -30,6 +30,7 @@ require_once ETRIP_RAIZ . '/backend/servicos/FallbackLocalServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/GeocodingServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/RotaServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/PostosServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/ViagemServico.php';
 
 // Helpers de visualização (funções apenas; HTML fica nos partials).
 require_once ETRIP_RAIZ . '/src/Views/icones.php';
