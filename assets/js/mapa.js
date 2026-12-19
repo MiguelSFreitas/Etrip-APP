@@ -399,15 +399,27 @@
         }, { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 });
     }
 
-    function alternarCarregadores() {
-        estado.mostrarCarregadores = !estado.mostrarCarregadores;
-        var botao = document.getElementById('btn-carregadores');
-        if (botao) {
-            botao.setAttribute('aria-pressed', estado.mostrarCarregadores ? 'true' : 'false');
-            botao.classList.toggle('botao--desligado', !estado.mostrarCarregadores);
-            botao.setAttribute('aria-label', estado.mostrarCarregadores
-                ? 'Desligar carregadores no mapa' : 'Ligar carregadores no mapa');
+    function sincronizarControleCarregadores() {
+        var controle = document.getElementById('btn-carregadores');
+        if (!controle) {
+            return;
         }
+        if ('checked' in controle) {
+            controle.checked = estado.mostrarCarregadores;
+            return;
+        }
+        controle.setAttribute('aria-pressed', estado.mostrarCarregadores ? 'true' : 'false');
+        controle.setAttribute('aria-label', estado.mostrarCarregadores
+            ? 'Desligar carregadores no mapa' : 'Ligar carregadores no mapa');
+    }
+
+    function alternarCarregadores(evento) {
+        var desejado = !estado.mostrarCarregadores;
+        if (evento && evento.target && 'checked' in evento.target) {
+            desejado = !!evento.target.checked;
+        }
+        estado.mostrarCarregadores = desejado;
+        sincronizarControleCarregadores();
         garantirGrupos();
         if (grupos.carregadores) {
             if (estado.mostrarCarregadores && !mapa.hasLayer(grupos.carregadores)) {
@@ -457,10 +469,14 @@
             });
         }
 
-        var botaoCarregadores = document.getElementById('btn-carregadores');
-        if (botaoCarregadores) {
-            botaoCarregadores.addEventListener('click', alternarCarregadores);
+        var controleCarregadores = document.getElementById('btn-carregadores');
+        if (controleCarregadores) {
+            controleCarregadores.addEventListener(
+                controleCarregadores.tagName === 'INPUT' ? 'change' : 'click',
+                alternarCarregadores
+            );
         }
+        sincronizarControleCarregadores();
 
         var ajustes = document.getElementById('raio-postos');
         if (ajustes) {

@@ -98,10 +98,6 @@ $cssPagina = ['mapa'];
                    aria-label="Ver carregadores por perto" title="Carregadores por perto">
                     <?php echo icone('raio'); ?>
                 </a>
-                <button type="button" class="botao botao--circulo botao--translucido" id="btn-carregadores"
-                        aria-pressed="true" aria-label="Desligar carregadores no mapa" title="Ligar/desligar carregadores">
-                    <span aria-hidden="true">⚡</span>
-                </button>
 
                 <?php if (ehVisitante()): ?>
                     <a class="botao botao--pastilha" href="login.php">Entrar</a>
@@ -227,6 +223,15 @@ $cssPagina = ['mapa'];
                         <option value="25" selected>Até 25 km</option>
                         <option value="50">Até 50 km</option>
                     </select>
+                </div>
+                <div class="campo campo--ajuste">
+                    <label class="ajuste-linha" for="btn-carregadores">
+                        <input type="checkbox" id="btn-carregadores" checked>
+                        <span class="ajuste-linha__texto">
+                            <span class="ajuste-linha__titulo">Mostrar carregadores no mapa</span>
+                            <span class="linha-lista__detalhe">Liga ou desliga os marcadores ⚡</span>
+                        </span>
+                    </label>
                 </div>
                 <p class="campo__ajuda">Rotas e carregadores vêm de serviços atualizados. Quando não há conexão, o ETRIP avisa e usa dados locais.</p>
             </div>

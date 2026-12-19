@@ -15,7 +15,7 @@ Projeto desenvolvido para a feira de tecnologia da escola — Ensino Médio Téc
 **Fluxo:** `login.php` → `marcas.php` → `modelos.php` → `index.php`. O login é **opcional**: o botão "Continuar sem login" entra como visitante sem exigir e-mail/senha. Histórico exige conta e redireciona para o login. No menu, "Início" leva ao planejador sem passar pela escolha de carro e "Histórico" só aparece para usuários logados. O carro escolhido fica salvo em `usuarios.carro_id` e é restaurado a cada login.
 
 **Telas e componentes**
-- `index.php`: mapa Leaflet real com bottom sheet de 3 alturas (recolhido, médio, expandido); no desktop o painel vira coluna lateral de ~400px e o mapa ocupa o restante. Origem e destino são digitados livremente no Brasil, com autocomplete e "Minha localização". O mapa mostra o traçado, marcadores A/B, paradas numeradas, carregadores ⚡ da região (debounce de 600 ms), atribuição dos tiles e botão para ligar/desligar carregadores.
+- `index.php`: mapa Leaflet real com bottom sheet de 3 alturas (recolhido, médio, expandido); no desktop o painel vira coluna lateral de ~400px e o mapa ocupa o restante. Origem e destino são digitados livremente no Brasil, com autocomplete e "Minha localização". O mapa mostra o traçado, marcadores A/B, paradas numeradas, carregadores ⚡ da região (debounce de 600 ms), atribuição dos tiles e, na folha de ajustes, a opção para mostrar ou ocultar carregadores.
 - `assets/css/`: `tema.css` (paleta clara/escura), `base.css`, `login.css`, `marcas.css`, `modelos.css`, `mapa.css`. `style.css` permanece como fallback da versão antiga.
 - `assets/js/`: `tema.js`, `menu.js`, `bottomsheet.js`, `carrossel.js`, `mapa.js`, `postos.js`, `calculo.js` — JavaScript puro. Leaflet está em `assets/vendor/leaflet/` (arquivos locais, sem CDN em runtime).
 - Tema com 3 opções (`auto`, `claro`, `escuro`) via `data-tema` no `<html>`, aplicado antes do CSS para evitar flash. Preferência em `localStorage` (`etrip-tema`) e, quando logado, em `usuarios.tema`.
@@ -215,7 +215,7 @@ etrip/
 
 - Seleção de carro em cascata (marca → modelo → versão), gerada via PHP
 - Mapa Leaflet com traçado da rota, marcadores A/B, paradas numeradas, carregadores da região e botão de localização
-- Botão ⚡ liga/desliga a camada de carregadores; sem rota, os postos da região aparecem após 600 ms de inatividade no mapa
+- Ajuste "Mostrar carregadores no mapa" liga/desliga a camada ⚡; sem rota, os postos da região aparecem após 600 ms de inatividade no mapa
 - Botão de raio: abre `postos.php` com carregadores ordenados por distância, status e conectores
 - Origem e destino digitados livremente, com autocomplete e "Minha localização"
 - Imagem do carro na tela de resultado e no histórico

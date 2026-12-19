@@ -487,9 +487,35 @@
     font-size: 12px;
 }
 
-.botao--desligado {
-    opacity: .5;
-    text-decoration: line-through;
+.campo--ajuste {
+    display: flex;
+    align-items: center;
+}
+
+.ajuste-linha {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: var(--toque-min);
+    cursor: pointer;
+}
+
+.ajuste-linha input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--primaria);
+}
+
+.ajuste-linha__texto {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.ajuste-linha__titulo {
+    font-weight: 700;
 }
 
 .mapa-status {
