@@ -23,6 +23,8 @@ require_once ETRIP_RAIZ . '/src/Servicos/CalculoServico.php';
 require_once ETRIP_RAIZ . '/src/Servicos/CidadeServico.php';
 
 // Etapa 2: integrações com APIs externas (cache -> API -> fallback local).
+require_once ETRIP_RAIZ . '/backend/servicos/ApiRespostaServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/LimiteServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/HttpServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/CacheServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/CoordenadaServico.php';

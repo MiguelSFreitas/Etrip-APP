@@ -25,6 +25,8 @@ $rotas = [
     '/termos.php'             => '/public/ajuda/termos.php',
     '/privacidade.php'        => '/public/ajuda/privacidade.php',
     '/api/calcular.php'       => '/public/api/calcular.php',
+    '/api/geocoding.php'      => '/public/api/geocoding.php',
+    '/api/postos.php'         => '/public/api/postos.php',
     '/api/tema.php'           => '/public/api/tema.php',
 ];
 

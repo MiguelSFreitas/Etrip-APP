@@ -10,10 +10,10 @@ function etripSalvarHistorico($registro)
     $pdo = conectarBanco();
     $stmt = $pdo->prepare(
         'INSERT INTO historico_simulacoes
-            (usuario_id, carro, imagem, origem, destino, distancia_km, situacao,
+            (usuario_id, carro, imagem, origem, destino, distancia_km, duracao_min, fonte, situacao,
              carro_id, percentual_saida, percentual_chegada,
              origem_lat, origem_lon, destino_lat, destino_lon)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
     );
     $stmt->execute([
         $registro['usuario_id'],
@@ -22,6 +22,8 @@ function etripSalvarHistorico($registro)
         $registro['origem'],
         $registro['destino'],
         $registro['distancia_km'],
+        $registro['duracao_min'] ?? null,
+        in_array($registro['fonte'] ?? 'local', ['api', 'cache', 'local'], true) ? $registro['fonte'] : 'local',
         $registro['situacao'],
         $registro['carro_id'],
         $registro['percentual_saida'],
