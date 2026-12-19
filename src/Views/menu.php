@@ -182,7 +182,7 @@ $iniciais = strtoupper(mb_substr($nomeUsuario, 0, 1, 'UTF-8') ?: 'E');
     <div class="folha__corpo">
         <button type="button" class="opcao-lista" data-notif-opcao="viagem">Só da viagem</button>
         <button type="button" class="opcao-lista" data-notif-opcao="desativadas">Desativadas</button>
-        <p class="aviso aviso--alerta">Notificações push chegam em breve. Por enquanto, só guardamos sua preferência.</p>
+        <p class="aviso aviso--alerta">Sua escolha fica salva neste dispositivo. O ETRIP ainda não envia avisos automáticos: consulte o planejador e o histórico quando quiser.</p>
     </div>
 </section>
 
@@ -209,7 +209,7 @@ $iniciais = strtoupper(mb_substr($nomeUsuario, 0, 1, 'UTF-8') ?: 'E');
             <p class="linha-lista__detalhe margem-topo">Anual</p>
             <p class="cartao__titulo">R$ 132,80 por ano</p>
         </div>
-        <button type="button" class="botao botao--primario" disabled>Demonstração — pagamento em breve</button>
+        <button type="button" class="botao botao--primario" disabled>Cobrança indisponível nesta versão</button>
     </div>
 </section>
 

@@ -31,7 +31,7 @@ $cssPagina = ['marcas'];
 
         <section class="cartao cartao--grande marcas-lista" aria-label="Marcas disponíveis">
             <?php if (!$marcas): ?>
-                <p class="aviso aviso--alerta">Nenhuma marca cadastrada ainda. Volte em breve.</p>
+                <p class="aviso aviso--alerta">Nenhuma marca cadastrada ainda. Atualize a página mais tarde ou fale com o suporte.</p>
             <?php else: ?>
                 <?php foreach ($marcas as $marca): ?>
                     <?php

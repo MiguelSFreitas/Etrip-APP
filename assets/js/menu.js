@@ -101,7 +101,7 @@
             });
         });
 
-        // Notificações: só guarda a preferência por enquanto (push em breve)
+        // Notificações: guarda apenas a preferência local; não há envio automático nesta etapa
         var rotuloNotif = document.getElementById('notificacoes-valor');
         var atual = null;
         try {

@@ -32,7 +32,7 @@ function resumo(string $rotulo, array $resposta): void {
         echo '  postos=' . count($postos)
             . ($postos ? ' | 1o=' . mb_substr($postos[0]['nome'], 0, 35)
                 . ' | a ' . $postos[0]['distancia_km'] . ' km'
-                . ' | ' . $postos[0]['potencia_max_kw'] . ' kW'
+                . ' | ' . etripPotenciaTexto($postos[0]['potencia_max_kw'] ?? 0)
                 . ' | ' . $postos[0]['status'] : '')
             . "\n";
     }

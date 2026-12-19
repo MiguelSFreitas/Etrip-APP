@@ -23,6 +23,7 @@ if (is_string($folhasCss)) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1e88e5">
+<link rel="icon" type="image/png" href="/assets/img/etrip-logo-mini.png">
 <title><?php echo htmlspecialchars($tituloPagina ?? 'ETRIP', ENT_QUOTES, 'UTF-8'); ?></title>
 
 <script>
