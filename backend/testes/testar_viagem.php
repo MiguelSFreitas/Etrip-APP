@@ -45,9 +45,10 @@ $postos = [
 
 $casos = [
     'Aguenta tranquilo' => [100, 90, 20, $postos],
-    'Chega abaixo da reserva' => [250, 90, 20, $postos],
+    // 230 km chega a 13%: abaixo da reserva pedida, mas acima do piso de 10%.
+    'Chega abaixo da reserva' => [230, 90, 20, $postos],
     'Precisa parar' => [430, 90, 20, $postos],
-    'Potência não informada' => [250, 90, 20, [postoDeTeste(4, -20.3155, -40.33, 0.0, 'operacional', 'CCS (Type 2)')]],
+    'Potência não informada' => [230, 90, 20, [postoDeTeste(4, -20.3155, -40.33, 0.0, 'operacional', 'CCS (Type 2)')]],
     'Rota indisponível' => [0, 90, 20, $postos],
 ];
 
@@ -92,7 +93,7 @@ $semPotencia = etripViagemCalcular([
     'destino' => $destino,
     'percentual_saida' => 90,
     'percentual_chegada' => 20,
-    'rota' => rotaDeTeste(250, 420, $geometria),
+    'rota' => rotaDeTeste(230, 420, $geometria),
     'postos' => [postoDeTeste(4, -20.3155, -40.33, 0.0, 'operacional', 'CCS (Type 2)')],
 ]);
 

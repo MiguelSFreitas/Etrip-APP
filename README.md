@@ -10,19 +10,19 @@ Projeto desenvolvido para a feira de tecnologia da escola — Ensino Médio Téc
 
 ## Etapa A + Etapa 2 — versão atual (branch `nova-fase`)
 
-> A Etapa A criou a casca mobile-first. A Etapa 2 trocou o placeholder por mapa Leaflet e ligou o cálculo a OpenRouteService e Open Charge Map, com cache no MySQL e fallback local avisado. `Resultado.php` (legado) e a branch `versao-estavel` permanecem intactos.
+> A Etapa A criou a casca mobile-first. A Etapa 2 trocou o placeholder por mapa Leaflet e ligou o cálculo a OpenRouteService e Open Charge Map, com cache no MySQL e fallback local avisado. A Etapa 3 unificou o cálculo em `CalculoServico` e acrescentou planejamento de múltiplas paradas, com piso de 10% de reserva, cartões, linha do tempo e carregadores da região no mapa. `Resultado.php` agora delega ao cálculo único; a branch `versao-estavel` permanece intacta.
 
 **Fluxo:** `login.php` → `marcas.php` → `modelos.php` → `index.php`. O login é **opcional**: o botão "Continuar sem login" entra como visitante sem exigir e-mail/senha. Histórico exige conta e redireciona para o login. No menu, "Início" leva ao planejador sem passar pela escolha de carro e "Histórico" só aparece para usuários logados. O carro escolhido fica salvo em `usuarios.carro_id` e é restaurado a cada login.
 
 **Telas e componentes**
-- `index.php`: mapa Leaflet real com bottom sheet de 3 alturas (recolhido, médio, expandido); no desktop o painel vira coluna lateral de ~400px e o mapa ocupa o restante. Origem e destino são digitados livremente no Brasil, com autocomplete e "Minha localização"; o traçado da rota e os marcadores aparecem no mapa.
+- `index.php`: mapa Leaflet real com bottom sheet de 3 alturas (recolhido, médio, expandido); no desktop o painel vira coluna lateral de ~400px e o mapa ocupa o restante. Origem e destino são digitados livremente no Brasil, com autocomplete e "Minha localização". O mapa mostra o traçado, marcadores A/B, paradas numeradas, carregadores ⚡ da região (debounce de 600 ms), atribuição dos tiles e botão para ligar/desligar carregadores.
 - `assets/css/`: `tema.css` (paleta clara/escura), `base.css`, `login.css`, `marcas.css`, `modelos.css`, `mapa.css`. `style.css` permanece como fallback da versão antiga.
 - `assets/js/`: `tema.js`, `menu.js`, `bottomsheet.js`, `carrossel.js`, `mapa.js`, `postos.js`, `calculo.js` — JavaScript puro. Leaflet está em `assets/vendor/leaflet/` (arquivos locais, sem CDN em runtime).
 - Tema com 3 opções (`auto`, `claro`, `escuro`) via `data-tema` no `<html>`, aplicado antes do CSS para evitar flash. Preferência em `localStorage` (`etrip-tema`) e, quando logado, em `usuarios.tema`.
 - Menu em folha com Ajustes, ETRIP+ (vitrine), seu carro, notificações, aparência, ajuda e saída. Todas as folhas fecham com X, Esc, clique fora ou toque na alça; sem `alert()`/`confirm()`.
-- `api/calcular.php`: recebe origem/destino em texto (ou coordenadas), geocodifica, calcula rota, busca carregadores e aplica as 3 situações em JSON para o bottom sheet. Visitantes calculam; só usuários logados salvam no histórico (respeitando o modo teste). Resposta traz `fonte` (`api`/`cache`/`local`) e `aviso` quando há fallback; sem rota, devolve mensagem legível e nenhuma distância inventada.
+- `api/calcular.php`: recebe origem/destino em texto (ou coordenadas), calcula a rota uma única vez e devolve as 3 situações, as paradas, os tempos e os avisos em JSON. Reaproveita os postos consultados pelo planejador para não repetir chamadas à OCM; limita a 12 consultas de carregadores por cálculo. Visitantes calculam; só usuários logados salvam no histórico (respeitando o modo teste). Resposta traz `fonte` (`api`/`cache`/`local`), `avisos`, `paradas`, `tempo_carga_min`, `tempo_total_min`, `situacao_paradas` e aviso quando há fallback; sem rota, devolve mensagem legível e nenhuma distância inventada.
 - `api/geocoding.php`: autocomplete, busca e reverse (ORS/Pelias) para os campos de endereço.
-- `api/postos.php`: carregadores próximos (OCM com fallback local), usado também pela página `postos.php` aberta pelo botão de raio do mapa.
+- `api/postos.php`: carregadores próximos (OCM com fallback local), usado pela página `postos.php`, pelo botão de raio e pela busca automática de postos da região quando não há rota.
 - `api/tema.php`: grava a aparência no perfil quando há login.
 - `historico.php`: **página** (não folha), mais simples; cards clicáveis reabrem a simulação com os mesmos parâmetros.
 - Painel admin separado por área: `admin.php` (visão geral, modo teste e usuários), `admin_marcas.php` (CRUD de marcas com logo) e `admin_carros.php` (CRUD de carros vinculados à marca); `admin_editar_carro.php` continua como edição detalhada. A logo da marca aparece em `marcas.php` e `modelos.php`.
@@ -35,9 +35,9 @@ Projeto desenvolvido para a feira de tecnologia da escola — Ensino Médio Téc
 
 **Chaves (opcionais):** `config/chaves.php` está fora do Git e define `ORS_KEY`, `OCM_KEY` e, se um provedor de tiles próprio for usado, `TILES_URL`/`TILES_KEY`/`TILES_ATTRIBUTION`/`TILES_MAX_ZOOM`. Sem chaves, o sistema usa geocoding/fallback e dados locais das 7 cidades e avisa na tela. Nenhuma chave é escrita em logs, respostas JSON, HTML ou JavaScript — só a URL de tiles autorizada pode chegar ao navegador, e mesmo assim apenas quando configurada.
 
-**Limites e fallback:** cada endpoint aceita no máximo 20 requisições por minuto por sessão (`geocoding` usa 30). Cache é consultado antes da API; timeout de 4 s; na falha, o local é usado com `fonte=local` e aviso legível. Se a rota falhar e não houver uma das 7 cidades antigas, o cálculo devolve "Não foi possível calcular a rota agora. Tente novamente." Sem distância inventada.
+**Limites e fallback:** cada endpoint aceita no máximo 20 requisições por minuto por sessão (`geocoding` usa 30). Cache é consultado antes da API; timeout de 4 s; na falha, o local é usado com `fonte=local` e aviso legível. Cada cálculo consulta no máximo 12 regiões de carregadores (cache de 6 h por região). Se a rota falhar e não houver uma das 7 cidades antigas, o cálculo devolve "Não foi possível calcular a rota agora. Tente novamente." Sem distância inventada.
 
-**Etapa 2 (concluída):** Leaflet + ORS + OCM integrados; as 3 situações do cálculo original agora usam distância/traçado reais e carregadores reais. Cobrança e notificações push não fazem parte desta etapa e aparecem com texto honesto, sem promessa de data.
+**Etapa 3 (concluída):** `Resultado.php` e `api/calcular.php` usam a mesma função de cálculo. `ParadasServico` percorre a geometria `[lat, lon]`, pede a classificação de cada trecho ao cálculo antigo e aplica por cima o piso de 10%, o teto de 80%, desvio, backup, recuo em passos de 10 km e limite de 15 paradas. Sem posto seguro a viagem aparece como "Inviável com segurança"; nunca é sugerida como segura. Cobrança e notificações push seguem fora do escopo, com texto honesto e sem promessa de data.
 
 ---
 
@@ -63,17 +63,21 @@ O usuário escolhe:
 - Percentual de bateria ao sair
 - Percentual de bateria desejado ao chegar
 
-**Cálculo (`backend/servicos/ViagemServico.php`)**
+**Cálculo (`src/Servicos/CalculoServico.php`)**
 
-As regras abaixo são as mesmas do `Resultado.php` legado, agora alimentadas pela rota real da ORS e pelos carregadores da OCM. O sistema calcula a viagem considerando 3 situações possíveis, nunca assumindo que o carro pode chegar ao destino descarregado:
+`Resultado.php`, `ViagemServico.php` e `ParadasServico.php` chamam a mesma função. A lógica antiga foi congelada como referência em `backend/testes/fixtures/calculo_antigo.php` e a paridade é provada por `backend/testes/testar_paridade.php`. O sistema continua classificando a viagem em 3 situações e nunca assume que o carro pode chegar descarregado:
 
 1. **Aguenta tranquilo** — chega com a reserva de bateria desejada
-2. **Chega, mas abaixo da reserva** — o carro consegue chegar fisicamente ao destino, só que com menos bateria do que a pessoa queria; sugere recarregar lá
-3. **Precisa parar antes** — a viagem gastaria mais energia do que a bateria tem inteira. O sistema busca a cidade mais distante possível, dentro do alcance real do carro, que tenha posto de recarga cadastrado. Se nem isso for possível, sugere recarregar mais antes de sair, na própria cidade de origem
+2. **Chega, mas abaixo da reserva** — o carro consegue chegar fisicamente, porém abaixo do limite pedido; o piso de 10% é aplicado e avisado
+3. **Precisa parar antes** — o planejador procura postos compatíveis e operacionais ao longo do traçado, amplia o raio de 10 km até 80 km, recua em passos de 10 km e escolhe o carregador que permite chegar com segurança
+
+**Multiparadas**
+
+Cada trecho é decidido pela função antiga; o planejador só aplica regras novas por cima. A carga é o necessário para o trecho seguinte mais a reserva, limitada a 80%. A potência efetiva é a menor entre posto e carro; quando não há ficha técnica, aparece "Potência não informada" e nenhum tempo é inventado. Cada parada traz backup, bateria de chegada/saída, minutos de carga, desvio e endereço. Se não houver posto seguro, a resposta é "Inviável com segurança" — nunca uma viagem insegura disfarçada de sugestão.
 
 **Resultado**
 
-Mostra: imagem do carro, distância, tempo estimado, situação da bateria, posto sugerido (nome, endereço com botão de copiar, conector, potência, tempo de recarga) e custo estimado da viagem. Quando a potência não consta na ficha, aparece "Potência não informada" e nenhum tempo de recarga é inventado. O resultado também informa se os dados vieram da API, do cache ou do fallback, com aviso legível neste último caso.
+A folha mostra resumo (distância, rodagem, recarga, total, custo, reserva efetiva e fonte), avisos, linha do tempo origem → paradas → destino e cartões com "Ver no mapa", "Abrir no mapa" e "Copiar endereço". Tudo é estimativa: clima, relevo, trânsito e carregadores podem alterar o resultado.
 
 ---
 
@@ -129,7 +133,7 @@ etrip/
 │
 ├── router.php              Roteador do php -S (mapeia URLs e bloqueia pastas internas)
 ├── bootstrap.php           Carrega dependências comuns e define ETRIP_RAIZ
-├── Resultado.php           Cálculo antigo, mantido intacto
+├── Resultado.php           Página legada; delega ao CalculoServico
 ├── auth.php                Compatibilidade do legado (aponta para src/auth.php)
 │
 ├── public/                 Páginas acessíveis por HTTP
@@ -144,9 +148,13 @@ etrip/
 ├── backend/                Serviços da Etapa 2 (bloqueados por HTTP)
 │   ├── servicos/           HttpServico, CacheServico, CoordenadaServico,
 │   │                       GeocodingServico, RotaServico, PostosServico,
-│   │                       ViagemServico, FallbackLocalServico,
-│   │                       LimiteServico, ApiRespostaServico, TilesServico
-│   └── testes/             testar_servicos.php, testar_viagem.php (CLI, sem rede)
+│   │                       ViagemServico, ParadasServico, CompatibilidadeServico,
+│   │                       RotaGeometriaServico, RespostaServico,
+│   │                       FallbackLocalServico, LimiteServico,
+│   │                       ApiRespostaServico, TilesServico
+│   └── testes/             testar_servicos.php, testar_viagem.php,
+│                           testar_paridade.php, testar_paradas.php,
+│                           fixtures/calculo_antigo.php (CLI, sem rede)
 │
 ├── config/
 │   └── chaves.php          Chaves locais (ignorado pelo Git; nunca enviado ao navegador)
@@ -155,7 +163,7 @@ etrip/
 │   ├── auth.php            Sessão, visitante, carro e plano
 │   ├── Infra/Query.php     Conexão PDO com o MySQL
 │   ├── Modelos/            CarroModel.php, HistoricoModel.php
-│   ├── Servicos/           CalculoServico.php, CidadeServico.php
+│   ├── Servicos/           CalculoServico.php (fonte única das regras), CidadeServico.php
 │   └── Views/              head.php, menu.php, icones.php, rodape.php,
 │                           voltar_inicio.php, admin_comum.php
 │
@@ -206,14 +214,17 @@ etrip/
 ## Recursos da interface
 
 - Seleção de carro em cascata (marca → modelo → versão), gerada via PHP
-- Mapa Leaflet com traçado da rota, marcadores de origem/destino/posto e botão de localização
+- Mapa Leaflet com traçado da rota, marcadores A/B, paradas numeradas, carregadores da região e botão de localização
+- Botão ⚡ liga/desliga a camada de carregadores; sem rota, os postos da região aparecem após 600 ms de inatividade no mapa
 - Botão de raio: abre `postos.php` com carregadores ordenados por distância, status e conectores
 - Origem e destino digitados livremente, com autocomplete e "Minha localização"
 - Imagem do carro na tela de resultado e no histórico
 - Tema claro/escuro/auto, com preferência salva no navegador e no perfil
 - Histórico de simulações: cada card mostra carro, rota, distância e data; **clicar em qualquer lugar do card reabre o resultado** (recalcula com os mesmos dados); botão separado de excluir
-- Botão de copiar endereço do posto sugerido (sem `alert()`/`confirm()`)
-- Indicador de "Calculando..." no botão ao enviar o formulário
+- Cartões de parada com bateria, carga, potência, desvio, status, backup, "Abrir no mapa" e "Copiar endereço" (sem `alert()`/`confirm()`)
+- Linha do tempo origem → paradas → destino com km, baterias, minutos e tempo total
+- Indicador de "Calculando..." e estados de erro, sem postos, inviável e fallback com texto próprio
+- Aviso permanente de que clima, relevo, trânsito e carregadores podem alterar a estimativa
 - Avisos legíveis quando dados vêm de cache ou fallback; erro genérico quando não há rota
 - Layout mobile-first (360–430 px), com `100dvh` e áreas seguras, e coluna lateral no desktop
 - Página 404 personalizada
@@ -225,7 +236,7 @@ etrip/
 
 **Incluído:** tudo listado acima.
 
-**Fora do escopo (versões futuras):** múltiplas paradas otimizadas numa mesma simulação, comparação entre carros na mesma tela, ajuste do cálculo por elevação do terreno, cobrança automática, notificações push, recuperação de senha e confirmação de e-mail. Mapa visual e integração com APIs externas já estão incluídos na Etapa 2.
+**Fora do escopo (versões futuras):** otimização global de rotas com múltiplos destinos, comparação entre carros na mesma tela, ajuste do cálculo por elevação do terreno, cobrança automática, notificações push, recuperação de senha e confirmação de e-mail. Multiparadas no mesmo destino, mapa visual e integração com APIs externas já estão incluídos.
 
 ---
 

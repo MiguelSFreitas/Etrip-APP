@@ -83,6 +83,7 @@ $cssPagina = ['mapa'];
 <body>
     <div class="tela-mapa">
         <div id="mapa" role="application" aria-label="Mapa da viagem"></div>
+        <div class="mapa-status" id="mapa-status" role="status" aria-live="polite" hidden></div>
 
         <header class="topbar-mapa">
             <div class="topbar-mapa__grupo">
@@ -97,6 +98,10 @@ $cssPagina = ['mapa'];
                    aria-label="Ver carregadores por perto" title="Carregadores por perto">
                     <?php echo icone('raio'); ?>
                 </a>
+                <button type="button" class="botao botao--circulo botao--translucido" id="btn-carregadores"
+                        aria-pressed="true" aria-label="Desligar carregadores no mapa" title="Ligar/desligar carregadores">
+                    <span aria-hidden="true">⚡</span>
+                </button>
 
                 <?php if (ehVisitante()): ?>
                     <a class="botao botao--pastilha" href="login.php">Entrar</a>
@@ -162,6 +167,7 @@ $cssPagina = ['mapa'];
                 <?php endif; ?>
 
                 <div id="resultado-area" aria-live="polite"></div>
+                <div id="regiao-area" aria-live="polite"></div>
             </div>
         </section>
 

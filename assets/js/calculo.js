@@ -1,10 +1,15 @@
-/* calculo.js — autocomplete, cálculo e resultado no bottom sheet (Etapa 2.5) */
+/* calculo.js — autocomplete, cálculo, cartões de paradas e linha do tempo. */
 
 (function () {
     'use strict';
 
     var ETRIP = window.ETRIP || (window.ETRIP = {});
-    var FONTE_TEXTO = { api: 'Dados em tempo real', cache: 'Dados recentes', local: 'Dados locais' };
+    var FONTE_TEXTO = { api: 'Dados em tempo real', cache: 'Dados recentes', local: 'Dados locais (aproximados)' };
+    var SITUACAO_TEXTO = {
+        operacional: 'Operacional',
+        desconhecido: 'Status não informado',
+        fora_de_servico: 'Fora de serviço'
+    };
 
     function escapar(texto) {
         var div = document.createElement('div');
@@ -33,14 +38,15 @@
     }
 
     function ligarCopia(area) {
-        area.querySelectorAll('.btn-copiar').forEach(function (botao) {
+        area.querySelectorAll('[data-copiar]').forEach(function (botao) {
             botao.addEventListener('click', function () {
                 if (!navigator.clipboard) {
                     botao.textContent = 'Copia automática indisponível';
                     return;
                 }
-                navigator.clipboard.writeText(botao.dataset.endereco || '').then(function () {
+                navigator.clipboard.writeText(botao.getAttribute('data-copiar') || '').then(function () {
                     botao.textContent = 'Copiado!';
+                    setTimeout(function () { botao.textContent = 'Copiar endereço'; }, 1800);
                 }).catch(function () {
                     botao.textContent = 'Não foi possível copiar';
                 });
@@ -48,70 +54,200 @@
         });
     }
 
+    function listaAvisos(dados) {
+        var avisos = (dados.avisos || []).slice();
+        if (!avisos.length && dados.aviso) {
+            avisos.push(dados.aviso);
+        }
+        if (dados.fonte === 'local' && !avisos.some(function (a) {
+            return String(a).indexOf('Dados locais') === 0;
+        })) {
+            avisos.push('Dados locais aproximados: confirme o carregador antes de viajar.');
+        }
+        if (!avisos.length) {
+            return '';
+        }
+        return '<ul class="resultado-avisos">' + avisos.map(function (aviso) {
+            return '<li>' + escapar(aviso) + '</li>';
+        }).join('') + '</ul>';
+    }
+
+    function enderecoPosto(posto) {
+        return [posto.endereco, posto.cidade, posto.uf].filter(Boolean).join(' · ');
+    }
+
+    function linkMapa(lat, lon) {
+        return 'https://www.openstreetmap.org/?mlat=' + encodeURIComponent(lat) +
+            '&mlon=' + encodeURIComponent(lon) + '#map=16/' +
+            encodeURIComponent(lat) + '/' + encodeURIComponent(lon);
+    }
+
+    function cabecalhoEstado(dados) {
+        var paradas = dados.paradas || [];
+        var situacao = String(dados.situacao_paradas || '');
+        var titulo;
+        var descricao;
+        var classe = '';
+
+        if (situacao === 'inviavel_com_seguranca') {
+            classe = ' resultado-card--erro';
+            titulo = 'Inviável com segurança';
+            descricao = 'Não encontramos um carregador compatível e operacional que garanta a chegada com a reserva mínima. Não recomendamos seguir esta viagem com a bateria atual.';
+        } else if (situacao === 'exige_planejamento_especial') {
+            classe = ' resultado-card--alerta';
+            titulo = 'Planejamento especial necessário';
+            descricao = 'Esta viagem exigiria muitas paradas. Revise o veículo, a bateria de saída ou o destino.';
+        } else if (paradas.length) {
+            titulo = 'Viagem com ' + paradas.length + (paradas.length === 1 ? ' parada' : ' paradas');
+            descricao = 'Rota calculada com recargas suficientes para manter a reserva mínima em cada trecho.';
+        } else if (dados.situacao === 'chega_sem_reserva') {
+            classe = ' resultado-card--alerta';
+            titulo = 'Você chega, mas abaixo da reserva';
+            descricao = dados.descricao || 'Considere recarregar antes de chegar.';
+        } else {
+            titulo = 'Aguenta tranquilo';
+            descricao = 'Você chega com a reserva de bateria definida, sem precisar parar.';
+        }
+
+        if (dados.fonte === 'local' && classe === '') {
+            classe = ' resultado-card--alerta';
+        }
+        return { titulo: titulo, descricao: descricao, classe: classe };
+    }
+
+    function cartaoParada(parada) {
+        var posto = parada.posto || {};
+        var endereco = enderecoPosto(posto);
+        var backup = parada.backup || null;
+        var minutos = parada.minutos_carga === null || parada.minutos_carga === undefined
+            ? 'Tempo indisponível'
+            : numero(parada.minutos_carga, 0) + ' min';
+        var html = '<article class="parada-cartao">' +
+            '<div class="parada-cartao__cabecalho">' +
+            '<span class="parada-cartao__numero">' + escapar(parada.ordem) + '</span>' +
+            '<div><strong>' + escapar(posto.nome) + '</strong>' +
+            '<span class="parada-status parada-status--' + escapar(posto.status || 'desconhecido') + '">' +
+            escapar(SITUACAO_TEXTO[posto.status] || 'Status não informado') + '</span></div>' +
+            '</div>' +
+            '<div class="parada-cartao__dados">' +
+            dado('Km acumulado', numero(parada.km_acumulado, 1) + ' km') +
+            dado('Bateria ao chegar', numero(parada.bateria_chegada, 0) + '%') +
+            dado('Bateria ao sair', numero(parada.bateria_saida, 0) + '%') +
+            dado('Recarga', minutos) +
+            dado('Potência', potenciaTexto(parada.potencia_efetiva_kw)) +
+            dado('Desvio', numero(parada.desvio_km, 1) + ' km') +
+            '</div>';
+        if (endereco) {
+            html += '<p class="parada-cartao__linha">' + escapar(endereco) + '</p>';
+        }
+        if (backup) {
+            html += '<p class="parada-cartao__linha">Backup: ' +
+                escapar([backup.nome, backup.cidade, backup.uf].filter(Boolean).join(' · ')) + '</p>';
+        }
+        html += '<div class="parada-cartao__acoes">' +
+            '<button type="button" class="botao botao--secundario botao--pequeno" data-parada="' +
+            escapar(parada.ordem) + '">Ver no mapa</button>' +
+            '<a class="botao botao--secundario botao--pequeno" target="_blank" rel="noopener noreferrer" href="' +
+            escapar(linkMapa(posto.lat, posto.lon)) + '">Abrir no mapa</a>' +
+            (endereco ? '<button type="button" class="botao botao--secundario botao--pequeno" data-copiar="' +
+                escapar(endereco) + '">Copiar endereço</button>' : '') +
+            '</div></article>';
+        return html;
+    }
+
+    function linhaTempo(dados) {
+        var paradas = dados.paradas || [];
+        var origem = dados.origem || {};
+        var destino = dados.destino || {};
+        var html = '<section class="linha-tempo-bloco">' +
+            '<h3 class="linha-tempo__titulo">Sua viagem, passo a passo</h3>' +
+            '<ol class="linha-tempo">';
+        html += '<li class="linha-tempo__item">' +
+            '<span class="linha-tempo__ponto linha-tempo__ponto--inicio">A</span>' +
+            '<div class="linha-tempo__conteudo"><strong>Origem · ' + escapar(origem.nome) + '</strong>' +
+            '<span>0 km · sai com ' + numero(dados.percentual_saida, 0) + '%</span></div></li>';
+
+        paradas.forEach(function (parada) {
+            var posto = parada.posto || {};
+            html += '<li class="linha-tempo__item">' +
+                '<span class="linha-tempo__ponto">' + escapar(parada.ordem) + '</span>' +
+                '<div class="linha-tempo__conteudo"><strong>' + escapar(posto.nome) + '</strong>' +
+                '<span>' + numero(parada.km_acumulado, 1) + ' km · ' +
+                numero(parada.bateria_chegada, 0) + '% → ' + numero(parada.bateria_saida, 0) + '% · ' +
+                (parada.minutos_carga == null ? 'recarga s/ tempo' : numero(parada.minutos_carga, 0) + ' min') +
+                '</span></div></li>';
+        });
+
+        var bateriaFinal = dados.bateria_final_percentual;
+        if (bateriaFinal === null || bateriaFinal === undefined) {
+            bateriaFinal = (dados.bateria || {}).chegada_percentual;
+        }
+        html += '<li class="linha-tempo__item">' +
+            '<span class="linha-tempo__ponto linha-tempo__ponto--fim">B</span>' +
+            '<div class="linha-tempo__conteudo"><strong>Destino · ' + escapar(destino.nome) + '</strong>' +
+            '<span>' + numero(dados.distancia_km, 1) + ' km · chega com ' +
+            numero(bateriaFinal, 0) + '%</span></div></li>';
+        html += '</ol></section>';
+        return html;
+    }
+
     function desenharResultado(dados) {
         var area = document.getElementById('resultado-area');
+        var regiaoArea = document.getElementById('regiao-area');
         if (!area) {
             return;
         }
-        var classe = dados.erro ? ' resultado-card--erro' :
-            (dados.situacao === 'chega_sem_reserva' ? ' resultado-card--alerta' : '');
-        var html = '<article class="resultado-card' + classe + '">';
-        html += '<h2 class="resultado-titulo">' + escapar(dados.titulo) + '</h2>';
-        html += '<p class="cartao__texto">' + escapar(dados.descricao) + '</p>';
-
-        if (!dados.erro) {
-            html += '<div class="resultado-dados">';
-            html += dado('Origem', (dados.origem || {}).nome);
-            html += dado('Destino', (dados.destino || {}).nome);
-            html += dado('Distância', numero(dados.distancia_km, 1) + ' km');
-            html += dado('Tempo', numero(dados.duracao_min, 0) + ' min');
-            html += dado('Custo estimado', 'R$ ' + numero(dados.custo_estimado, 2));
-            html += dado('Bateria ao chegar', numero((dados.bateria || {}).chegada_percentual, 0) + '%');
-            html += dado('Energia necessária', numero(dados.energia_necessaria_kwh, 1) + ' kWh');
-            html += dado('Informação', FONTE_TEXTO[dados.fonte] || 'Dados locais');
-            html += '</div>';
-
-            if (dados.aviso) {
-                html += '<p class="resultado-aviso">' + escapar(dados.aviso) + '</p>';
-            }
-
-            if (dados.posto) {
-                var posto = dados.posto;
-                var endereco = escapar(posto.endereco || '');
-                var conexoes = (posto.conectores || []).map(function (c) {
-                    return c.tipo;
-                }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ');
-                html += '<div class="resultado-posto">';
-                html += '<strong>' + escapar(posto.nome) + '</strong>';
-                if (endereco) {
-                    html += '<span class="resultado-posto__endereco">' + endereco + '</span>';
-                }
-                html += '<span class="resultado-posto__endereco">' +
-                    escapar([posto.cidade, posto.uf].filter(Boolean).join(' · ')) +
-                    (conexoes ? ' · ' + escapar(conexoes) : '') + '</span>';
-                html += '<span class="resultado-posto__endereco">' +
-                    escapar(potenciaTexto(posto.potencia_max_kw)) +
-                    (dados.tempo_recarga_min ? ' · recarga estimada: ' + numero(dados.tempo_recarga_min, 0) + ' min' : '') +
-                    '</span>';
-                if (endereco) {
-                    html += '<button type="button" class="botao botao--secundario btn-copiar" data-endereco="' +
-                        endereco + '">Copiar endereço</button>';
-                }
-                html += '<a class="botao botao--secundario" href="/postos.php?lat=' +
-                    encodeURIComponent(posto.lat) + '&lon=' + encodeURIComponent(posto.lon) +
-                    '&raio=10">Ver carregadores por perto</a>';
-                html += '</div>';
-            }
-            if (dados.salvo) {
-                html += '<p class="resultado-salvo">Viagem salva no seu histórico.</p>';
-            }
+        if (regiaoArea) {
+            regiaoArea.innerHTML = '';
         }
+        var estado = cabecalhoEstado(dados);
+        var paradas = dados.paradas || [];
+        var html = '<article class="resultado-card' + estado.classe + '">';
+        html += '<h2 class="resultado-titulo">' + escapar(dados.titulo || estado.titulo) + '</h2>';
+        if (estado.classe !== '' && estado.titulo !== dados.titulo) {
+            html += '<h3 class="resultado-subtitulo">' + escapar(estado.titulo) + '</h3>';
+        }
+        html += '<p class="cartao__texto">' + escapar(estado.descricao || dados.descricao) + '</p>';
+
+        if (dados.fonte === 'local') {
+            html += '<p class="resultado-aviso">Estamos usando dados locais porque o serviço online não respondeu. Confirme os carregadores antes de viajar.</p>';
+        }
+
+        html += '<div class="resultado-dados">';
+        html += dado('Origem', (dados.origem || {}).nome);
+        html += dado('Destino', (dados.destino || {}).nome);
+        html += dado('Distância', numero(dados.distancia_km, 1) + ' km');
+        html += dado('Tempo de rodagem', numero(dados.duracao_min, 0) + ' min');
+        html += dado('Tempo de recarga', numero(dados.tempo_carga_min, 0) + ' min');
+        html += dado('Tempo total', numero(dados.tempo_total_min, 0) + ' min');
+        html += dado('Custo estimado', 'R$ ' + numero(dados.custo_estimado, 2));
+        html += dado('Reserva efetiva', numero(dados.reserva_percentual_efetiva, 0) + '%');
+        html += dado('Informação', FONTE_TEXTO[dados.fonte] || 'Dados locais (aproximados)');
+        html += '</div>';
+
+        html += listaAvisos(dados);
+        html += linhaTempo(dados);
+
+        if (paradas.length) {
+            html += '<section class="paradas-lista"><h3 class="linha-tempo__titulo">Carregadores no caminho</h3>' +
+                paradas.map(cartaoParada).join('') + '</section>';
+        } else if (estado.classe.indexOf('erro') !== -1) {
+            html += '<p class="estado-vazio">Sem carregadores seguros para este trecho. Reduza a distância, aumente a bateria de saída ou escolha outro veículo.</p>';
+        }
+
         html += '</article>';
         area.innerHTML = html;
         ligarCopia(area);
+        area.querySelectorAll('[data-parada]').forEach(function (botao) {
+            botao.addEventListener('click', function () {
+                if (ETRIP.mapa && ETRIP.mapa.destacarParada) {
+                    ETRIP.mapa.destacarParada(Number(botao.getAttribute('data-parada')));
+                }
+            });
+        });
 
         if (ETRIP.mapa && !dados.erro) {
-            ETRIP.mapa.desenharRota(dados.geometria, dados.origem, dados.destino, dados.posto);
+            ETRIP.mapa.desenharViagem(dados);
         }
         if (ETRIP.fecharFolhas) {
             ETRIP.fecharFolhas();
@@ -124,6 +260,14 @@
         if (area) {
             area.textContent = texto || 'Não foi possível calcular agora. Tente de novo.';
         }
+    }
+
+    function cartaoErro(texto) {
+        return '<article class="resultado-card resultado-card--erro">' +
+            '<h2 class="resultado-titulo">Não foi possível calcular</h2>' +
+            '<p class="cartao__texto">' + escapar(texto) + '</p>' +
+            '<p class="estado-vazio">Ajuste os dados ou tente novamente em instantes.</p>' +
+            '</article>';
     }
 
     function validarPonto(campo, prefixo) {
@@ -272,9 +416,15 @@
 
         botao.addEventListener('click', function () {
             var area = document.getElementById('resultado-area');
+            var regiaoArea = document.getElementById('regiao-area');
             var mensagemErro = document.getElementById('calculo-erro');
+            var statusMapa = document.getElementById('mapa-status');
             if (mensagemErro) {
                 mensagemErro.textContent = '';
+            }
+            if (statusMapa) {
+                statusMapa.hidden = true;
+                statusMapa.textContent = '';
             }
             var origem;
             var destino;
@@ -304,7 +454,14 @@
             botao.disabled = true;
             botao.textContent = 'Calculando...';
             if (area) {
-                area.innerHTML = '';
+                area.innerHTML = '<article class="resultado-card resultado-card--carregando">' +
+                    '<h2 class="resultado-titulo">Calculando sua viagem...</h2>' +
+                    '<p class="cartao__texto">Consultando rota, bateria e carregadores no caminho.</p>' +
+                    '<div class="indicador-carregando" aria-hidden="true"><i></i><i></i><i></i></div>' +
+                    '</article>';
+            }
+            if (regiaoArea) {
+                regiaoArea.innerHTML = '';
             }
             if (ETRIP.mapa) {
                 ETRIP.mapa.limpar();
@@ -328,7 +485,11 @@
             }).catch(function (e) {
                 erro(e.message || 'Não foi possível calcular agora. Tente de novo.');
                 if (area) {
-                    area.innerHTML = '';
+                    area.innerHTML = cartaoErro(e.message);
+                }
+                if (ETRIP.mapa) {
+                    ETRIP.mapa.limpar();
+                    ETRIP.mapa.recarregarRegiao();
                 }
             }).finally(function () {
                 botao.disabled = false;

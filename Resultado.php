@@ -11,26 +11,20 @@ require_once __DIR__ . '/App/data/CidadeModel.php';  // $cidades, $distancias, b
 require_once __DIR__ . '/App/data/PostoModel.php';   // $postos, buscarPostosPorCidade()
 require_once __DIR__ . '/App/data/Query.php';      // conectarBanco()
 require_once __DIR__ . '/App/data/ConfigModel.php';  // modoTesteAtivo()
+require_once __DIR__ . '/src/Servicos/CalculoServico.php'; // FONTE ÚNICA das regras
 
 
 // ------------------------------------------------------------
-// 1. FUNÇÕES DE CÁLCULO
+// 1. CÁLCULO — apenas delegações para CalculoServico
+//    (a lógica vive em src/Servicos/CalculoServico.php)
 // ------------------------------------------------------------
 
-function calcularBateriaDisponivel($capacidadeBateriaKwh, $percentualSaida) {
-    return $capacidadeBateriaKwh * ($percentualSaida / 100);
-}
-
-function calcularBateriaReserva($capacidadeBateriaKwh, $percentualChegadaDesejado) {
-    return $capacidadeBateriaKwh * ($percentualChegadaDesejado / 100);
-}
-
-function calcularEnergiaNecessaria($distanciaKm, $consumoMedioKwhKm) {
-    return $distanciaKm * $consumoMedioKwhKm;
-}
+/**Postos carregados uma vez para as delegações abaixo (mesma fonte do legado). */
+$pdoPostos = conectarBanco();
+$postos = $pdoPostos->query('SELECT * FROM postos_recarga')->fetchAll(PDO::FETCH_ASSOC);
 
 function calcularCustoEstimado($energiaNecessariaKwh, $tarifaReaisKwh) {
-    return round($energiaNecessariaKwh * $tarifaReaisKwh, 2);
+    return CalculoServico::custo($energiaNecessariaKwh, $tarifaReaisKwh);
 }
 
 /**
@@ -59,69 +53,21 @@ function salvarHistorico($registro) {
 }
 
 function calcularTempoRecargaMinutos($energiaFaltanteKwh, $potenciaCarregadorKw) {
-    if ($potenciaCarregadorKw <= 0) {
-        return 0;
-    }
-    return round(($energiaFaltanteKwh / $potenciaCarregadorKw) * 60, 0);
+    return CalculoServico::tempoRecarga($energiaFaltanteKwh, $potenciaCarregadorKw);
 }
 
 /**
- * Calcula a viagem considerando 3 situações possíveis:
- *
- * 1. 'ok'                -> aguenta chegar com a reserva desejada ou mais
- * 2. 'chega_sem_reserva' -> o carro CONSEGUE chegar fisicamente ao destino
- *                           (não fica sem bateria no meio do caminho), só
- *                           que chega abaixo da reserva que a pessoa queria
- * 3. 'precisa_parar'     -> o carro NÃO tem energia nem pra chegar ao
- *                           destino — precisa parar ANTES de chegar lá
- *
- * Lança Exception em caso de entrada inválida.
+ * Delega as 3 situações para a função única. Mantém o nome antigo para
+ * compatibilidade com o histórico; nenhuma regra é repetida aqui.
  */
 function calcularViagem($capacidadeBateriaKwh, $consumoMedioKwhKm, $percentualSaida, $percentualChegadaDesejado, $distanciaKm) {
-    if ($percentualSaida < 0 || $percentualSaida > 100) {
-        throw new Exception('Percentual de saída inválido. Deve estar entre 0 e 100.');
-    }
-    if ($percentualChegadaDesejado < 0 || $percentualChegadaDesejado > 100) {
-        throw new Exception('Percentual de chegada inválido. Deve estar entre 0 e 100.');
-    }
-    if ($percentualSaida <= $percentualChegadaDesejado) {
-        throw new Exception('O percentual de bateria ao sair deve ser maior que o percentual desejado na chegada.');
-    }
-    if ($distanciaKm <= 0) {
-        throw new Exception('Distância inválida.');
-    }
-
-    $bateriaDisponivelKwh = calcularBateriaDisponivel($capacidadeBateriaKwh, $percentualSaida); // tudo que tem, sem reserva
-    $bateriaReservaKwh    = calcularBateriaReserva($capacidadeBateriaKwh, $percentualChegadaDesejado);
-    $bateriaUtilizavelKwh = $bateriaDisponivelKwh - $bateriaReservaKwh; // o que pode gastar respeitando a reserva
-    $energiaNecessariaKwh = calcularEnergiaNecessaria($distanciaKm, $consumoMedioKwhKm);
-
-    // Até onde o carro consegue ir de verdade, mesmo descarregando tudo (sem reserva nenhuma)
-    $distanciaMaximaKm = $consumoMedioKwhKm > 0 ? $bateriaDisponivelKwh / $consumoMedioKwhKm : 0;
-
-    if ($energiaNecessariaKwh <= $bateriaUtilizavelKwh) {
-        $situacao = 'ok';
-    } elseif ($distanciaKm <= $distanciaMaximaKm) {
-        // Chega no destino, mas abaixo da reserva desejada — ainda assim CHEGA
-        $situacao = 'chega_sem_reserva';
-    } else {
-        // Não teria energia nem pra chegar — precisa parar antes
-        $situacao = 'precisa_parar';
-    }
-
-    $energiaFaltanteKwh = $situacao === 'ok'
-        ? 0
-        : round($energiaNecessariaKwh - $bateriaUtilizavelKwh, 2);
-
-    return [
-        'situacao'                  => $situacao,
-        'bateria_disponivel_kwh'    => round($bateriaDisponivelKwh, 2),
-        'bateria_reserva_kwh'       => round($bateriaReservaKwh, 2),
-        'bateria_utilizavel_kwh'    => round($bateriaUtilizavelKwh, 2),
-        'energia_necessaria_kwh'    => round($energiaNecessariaKwh, 2),
-        'energia_faltante_kwh'      => $energiaFaltanteKwh,
-        'distancia_maxima_km'       => round($distanciaMaximaKm, 1),
-    ];
+    return CalculoServico::calcularComReservaMinima(
+        $capacidadeBateriaKwh,
+        $consumoMedioKwhKm,
+        $percentualSaida,
+        $percentualChegadaDesejado,
+        $distanciaKm
+    );
 }
 
 function buscarCarroOuFalhar($carroId, $carros) {
@@ -143,61 +89,19 @@ function buscarRotaOuFalhar($origem, $destino, $distancias) {
     return $rota;
 }
 
-/**
- * Escolhe o posto de maior potência numa cidade. Retorna null se não
- * houver nenhum posto cadastrado ali.
- */
+/** Delegações: nenhuma regra de escolha de posto/parada fica nesta página. */
 function melhorPostoDaCidade($cidade, $postos) {
-    $postosCidade = buscarPostosPorCidade($cidade, $postos);
-    if (empty($postosCidade)) {
-        return null;
-    }
-    usort($postosCidade, fn($a, $b) => $b['potencia_kw'] <=> $a['potencia_kw']);
-    return $postosCidade[0];
+    return CalculoServico::melhorPosto($cidade, $postos);
 }
 
-/**
- * Retorna as cidades entre origem e destino, na ordem do trajeto
- * (lista $cidades já está organizada norte -> sul pela BR-101).
- */
 function cidadesIntermediarias($cidadeOrigem, $cidadeDestino, $cidades) {
-    $idxOrigem = array_search($cidadeOrigem, $cidades);
-    $idxDestino = array_search($cidadeDestino, $cidades);
-    if ($idxOrigem === false || $idxDestino === false) {
-        return [];
-    }
-    if ($idxOrigem < $idxDestino) {
-        return array_slice($cidades, $idxOrigem + 1, $idxDestino - $idxOrigem - 1);
-    }
-    return array_reverse(array_slice($cidades, $idxDestino + 1, $idxOrigem - $idxDestino - 1));
+    return CalculoServico::cidadesIntermediarias($cidadeOrigem, $cidadeDestino, $cidades);
 }
 
-/**
- * Procura, entre as cidades intermediárias, a mais distante da origem
- * que ainda esteja dentro do alcance do carro E que tenha posto de
- * recarga cadastrado. É a melhor parada possível: avança o máximo que
- * dá antes de precisar recarregar.
- */
 function encontrarParadaViavel($cidadeOrigem, $cidadeDestino, $distanciaMaximaKm, $cidades, $distancias, $postos) {
-    $intermediarias = cidadesIntermediarias($cidadeOrigem, $cidadeDestino, $cidades);
-    $melhorParada = null;
-
-    foreach ($intermediarias as $cidade) {
-        $rotaParcial = buscarDistancia($cidadeOrigem, $cidade, $distancias);
-        if (!$rotaParcial || $rotaParcial['distancia_km'] > $distanciaMaximaKm) {
-            continue; // fora do alcance do carro a partir da origem
-        }
-        $posto = melhorPostoDaCidade($cidade, $postos);
-        if ($posto) {
-            $melhorParada = [
-                'cidade' => $cidade,
-                'distancia_km' => $rotaParcial['distancia_km'],
-                'posto' => $posto,
-            ];
-        }
-    }
-
-    return $melhorParada;
+    return CalculoServico::paradaViavel(
+        $cidadeOrigem, $cidadeDestino, $distanciaMaximaKm, $cidades, $distancias, $postos
+    );
 }
 
 
@@ -214,9 +118,7 @@ $paradaIntermediaria = null;
 $postoNaOrigem = null;
 $cidadeOrigem = null;
 $cidadeDestino = null;
-
-// Valor fixo por enquanto — TODO: Paulo vai pesquisar o valor real da tarifa de energia no ES
-$tarifaReaisKwh = 0.75;
+$avisosSeguranca = []; // piso de 10% e avisos de segurança vêm de CalculoServico
 
 try {
     $carroId = isset($_POST['carro_id']) && $_POST['carro_id'] !== '' ? (int) $_POST['carro_id'] : null;
@@ -240,7 +142,8 @@ try {
         $rota['distancia_km']
     );
 
-    $resultado['custo_estimado'] = calcularCustoEstimado($resultado['energia_necessaria_kwh'], $tarifaReaisKwh);
+    // custo_estimado já vem da função única (CalculoServico).
+    $avisosSeguranca = array_merge($avisosSeguranca, (array) ($resultado['avisos'] ?? []));
 
     if ($resultado['situacao'] === 'chega_sem_reserva') {
         // O carro CHEGA ao destino, só que abaixo da reserva desejada.
@@ -341,6 +244,14 @@ try {
                 🧪 Modo teste ativo — esta simulação não foi salva no histórico.
             </p>
         <?php endif; ?>
+
+        <?php foreach ($avisosSeguranca as $avisoSeguranca): ?>
+            <p class="aviso" role="status"><?php echo htmlspecialchars($avisoSeguranca); ?></p>
+        <?php endforeach; ?>
+
+        <p class="aviso" role="note">
+            Valores estimados: clima, relevo, trânsito e a disponibilidade dos carregadores podem alterar o resultado.
+        </p>
 
         <?php if ($erro): ?>
 

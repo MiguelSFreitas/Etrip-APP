@@ -8,133 +8,13 @@
  * O Resultado.php antigo permanece intacto como alternativa legada.
  */
 
-const ETRIP_TARIFA_KWH = 0.75;
+require_once __DIR__ . '/CompatibilidadeServico.php';
+require_once __DIR__ . '/RotaGeometriaServico.php';
+require_once __DIR__ . '/RespostaServico.php';
+
 const ETRIP_RAIO_POSTO_DESTINO_KM = 15.0;
 const ETRIP_RAIO_POSTO_ROTA_KM = 25.0;
 const ETRIP_PROXIMIDADE_ROTA_KM = 6.0;
-
-/** Potência 0 de ficha técnica/carregador = informação ausente, nunca "0 kW". */
-function etripPotenciaTexto($potencia): string
-{
-    if ($potencia === null || (float) $potencia <= 0) {
-        return 'Potência não informada';
-    }
-    return rtrim(rtrim(number_format((float) $potencia, 1, ',', '.'), '0'), ',') . ' kW';
-}
-
-/** Nomes da OCM que atendem cada conector cadastrado no carro. */
-function etripConectoresAceitos($conectorCarro): ?array
-{
-    $valor = etripTextoNormalizado((string) $conectorCarro);
-    if ($valor === '' || $valor === '0' || strpos($valor, 'nao informado') !== false) {
-        return null; // conector desconhecido: não descarta nenhum carregador
-    }
-    if (strpos($valor, 'ccs2') !== false || strpos($valor, 'ccs 2') !== false) {
-        return ['CCS (Type 2)'];
-    }
-    if (strpos($valor, 'ccs1') !== false || strpos($valor, 'ccs 1') !== false) {
-        return ['CCS (Type 1)'];
-    }
-    if (strpos($valor, 'chademo') !== false) {
-        return ['CHAdeMO'];
-    }
-    if (strpos($valor, 'type 2') !== false || strpos($valor, 'tipo 2') !== false) {
-        return ['Type 2 (Socket Only)', 'Type 2 (Tethered Connector)'];
-    }
-    if (strpos($valor, 'type 1') !== false || strpos($valor, 'j1772') !== false) {
-        return ['Type 1 (J1772)'];
-    }
-    if (strpos($valor, 'nacs') !== false || strpos($valor, 'tesla') !== false) {
-        return ['NACS / Tesla'];
-    }
-    return null;
-}
-
-function etripPostoCompativel(array $posto, ?array $aceitos): bool
-{
-    if (($posto['status'] ?? 'desconhecido') === 'fora_de_servico') {
-        return false;
-    }
-    if ($aceitos === null) {
-        return true;
-    }
-    foreach (($posto['conectores'] ?? []) as $conector) {
-        if (in_array((string) ($conector['tipo'] ?? ''), $aceitos, true)) {
-            return true;
-        }
-    }
-    return false;
-}
-
-/**
- * Distância percorrida até o ponto da rota mais próximo do carregador e
- * distância perpendicular até o traçado. Usa a geometria [lat,lon] do Leaflet.
- */
-function etripProgressoNaRota(array $geometria, float $lat, float $lon): array
-{
-    $percorrido = 0.0;
-    $menor = PHP_FLOAT_MAX;
-    $progresso = 0.0;
-    $anterior = $geometria[0] ?? null;
-
-    foreach ($geometria as $ponto) {
-        $pLat = (float) ($ponto[0] ?? 0);
-        $pLon = (float) ($ponto[1] ?? 0);
-        if ($anterior !== null) {
-            $percorrido += etripDistanciaKm(
-                (float) ($anterior[0] ?? 0), (float) ($anterior[1] ?? 0), $pLat, $pLon
-            );
-            $distancia = etripDistanciaKm($pLat, $pLon, $lat, $lon);
-            if ($distancia < $menor) {
-                $menor = $distancia;
-                $progresso = $percorrido;
-            }
-        }
-        $anterior = $ponto;
-    }
-
-    return ['progresso_km' => round($progresso, 1), 'distancia_rota_km' => round($menor, 1)];
-}
-
-/** Ponto da geometria a uma distância aproximada da origem. */
-function etripPontoNaRota(array $geometria, float $distanciaKm): array
-{
-    if (!$geometria) {
-        return [];
-    }
-    $percorrido = 0.0;
-    $anterior = $geometria[0];
-    foreach ($geometria as $ponto) {
-        $pLat = (float) ($ponto[0] ?? 0);
-        $pLon = (float) ($ponto[1] ?? 0);
-        $distancia = etripDistanciaKm(
-            (float) ($anterior[0] ?? 0), (float) ($anterior[1] ?? 0), $pLat, $pLon
-        );
-        if ($percorrido + $distancia >= $distanciaKm) {
-            return [(float) ($anterior[0] ?? 0), (float) ($anterior[1] ?? 0)];
-        }
-        $percorrido += $distancia;
-        $anterior = $ponto;
-    }
-    return [(float) ($anterior[0] ?? 0), (float) ($anterior[1] ?? 0)];
-}
-
-/** Escolhe a pior fonte presente (local > cache > api) e junta os avisos. */
-function etripFontesConsolidadas(array $fontes, array $avisos): array
-{
-    $fonte = 'api';
-    foreach ($fontes as $item) {
-        if ($item === 'local') {
-            $fonte = 'local';
-            break;
-        }
-        if ($item === 'cache') {
-            $fonte = 'cache';
-        }
-    }
-    $avisos = array_values(array_unique(array_filter($avisos, fn($a) => is_string($a) && $a !== '')));
-    return ['fonte' => $fonte, 'aviso' => $avisos ? implode(' ', $avisos) : null];
-}
 
 /**
  * Aplica as mesmas três situações do cálculo original com os dados reais.
@@ -152,6 +32,7 @@ function etripViagemCalcular(array $entrada): array
         'erro' => false,
         'fonte' => 'api',
         'aviso' => null,
+        'avisos' => [],
         'origem' => $origem,
         'destino' => $destino,
         'distancia_km' => null,
@@ -208,25 +89,34 @@ function etripViagemCalcular(array $entrada): array
         ]);
     }
 
-    $disponivel = $capacidade * ($saida / 100);
-    $reserva = $capacidade * ($chegada / 100);
-    $utilizavel = $disponivel - $reserva;
-    $necessaria = $distancia * $consumo;
-    $alcanceReal = $disponivel / $consumo;
-
-    if ($necessaria <= $utilizavel) {
-        $situacao = 'ok';
-    } elseif ($distancia <= $alcanceReal) {
-        $situacao = 'chega_sem_reserva';
-    } else {
-        $situacao = 'precisa_parar';
+    // NÚCLEO ÚNICO: as 3 situações, fórmulas e piso vêm de CalculoServico.
+    // Aqui só mudamos a FONTE de distância/tempo (ORS) e a de postos (OCM).
+    try {
+        $calculo = CalculoServico::calcularComReservaMinima(
+            $capacidade, $consumo, $saida, $chegada, $distancia
+        );
+    } catch (Exception $e) {
+        return array_merge($base, [
+            'erro' => true,
+            'fonte' => 'local',
+            'aviso' => 'Não foi possível calcular com esses dados. Revise a bateria informada.',
+            'titulo' => 'Não foi possível calcular',
+            'descricao' => 'Não foi possível calcular com esses dados. Revise a bateria informada.',
+        ]);
     }
-    $faltante = $situacao === 'ok' ? 0 : round($necessaria - $utilizavel, 2);
+
+    $disponivel = $calculo['bateria_disponivel_kwh'];
+    $reserva = $calculo['bateria_reserva_kwh'];
+    $utilizavel = $calculo['bateria_utilizavel_kwh'];
+    $necessaria = $calculo['energia_necessaria_kwh'];
+    $alcanceReal = $calculo['distancia_maxima_km'];
+    $situacao = $calculo['situacao'];
+    $faltante = $calculo['energia_faltante_kwh'];
 
     $geometria = (array) ($rota['geometria'] ?? []);
     $aceitos = etripConectoresAceitos($carro['conector'] ?? '');
     $fontes = [(string) ($rota['fonte'] ?? 'api')];
-    $avisos = [];
+    $avisos = (array) ($calculo['avisos'] ?? []);
     if (!empty($rota['aviso'])) {
         $avisos[] = (string) $rota['aviso'];
     }
@@ -324,7 +214,7 @@ function etripViagemCalcular(array $entrada): array
     $fontes = array_merge($fontes, (array) ($entrada['fontes'] ?? []));
     $avisos = array_merge($avisos, (array) ($entrada['avisos_extras'] ?? []));
     $consolidado = etripFontesConsolidadas($fontes, $avisos);
-    $chegadaReal = max(0, min(100, (int) round((($disponivel - $necessaria) / $capacidade) * 100)));
+    $chegadaReal = $calculo['bateria_chegada'];
 
     return array_merge($base, [
         'situacao' => $situacao,
@@ -335,6 +225,10 @@ function etripViagemCalcular(array $entrada): array
         'geometria' => $geometria,
         'fonte' => $consolidado['fonte'],
         'aviso' => $consolidado['aviso'],
+        'avisos' => array_values(array_unique(array_filter(
+            $avisos,
+            fn($a) => is_string($a) && $a !== ''
+        ))),
         'bateria' => [
             'disponivel_kwh' => round($disponivel, 2),
             'reserva_kwh' => round($reserva, 2),
@@ -343,7 +237,7 @@ function etripViagemCalcular(array $entrada): array
         ],
         'energia_necessaria_kwh' => round($necessaria, 2),
         'energia_faltante_kwh' => $faltante,
-        'custo_estimado' => round($necessaria * ETRIP_TARIFA_KWH, 2),
+        'custo_estimado' => $calculo['custo_estimado'],
         'posto' => $posto,
         'cidade_parada' => $cidadeParada,
         'tempo_recarga_min' => $tempoRecarga,

@@ -29,9 +29,13 @@ require_once ETRIP_RAIZ . '/backend/servicos/HttpServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/CacheServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/CoordenadaServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/FallbackLocalServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/CompatibilidadeServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/RotaGeometriaServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/RespostaServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/GeocodingServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/RotaServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/PostosServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/ParadasServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/ViagemServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/TilesServico.php';
 
