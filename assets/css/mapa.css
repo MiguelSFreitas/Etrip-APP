@@ -8,36 +8,59 @@
     background: var(--fundo);
 }
 
-/* Placeholder preparado para o Leaflet (Etapa B) */
+/* Mapa real (Leaflet). Fica isolado num stacking context próprio. */
 #mapa {
     position: absolute;
     inset: 0;
     z-index: 0;
+    background: var(--fundo);
 }
 
-.mapa-placeholder {
-    position: absolute;
-    inset: 0;
+.leaflet-container {
+    font-family: inherit;
+}
+
+.leaflet-bottom.leaflet-right {
+    bottom: calc(220px + env(safe-area-inset-bottom));
+    right: calc(12px + env(safe-area-inset-right));
+}
+
+.leaflet-control-zoom a {
+    background: var(--superficie) !important;
+    color: var(--texto) !important;
+    border-color: var(--borda) !important;
+}
+
+.marcador-mapa {
+    background: transparent;
+    border: 0;
+}
+
+.marcador-mapa span {
+    width: 30px;
+    height: 30px;
     display: grid;
     place-items: center;
-    background:
-        repeating-linear-gradient(0deg, transparent 0 38px, color-mix(in srgb, var(--primaria) 8%, transparent) 38px 39px),
-        repeating-linear-gradient(90deg, transparent 0 38px, color-mix(in srgb, var(--primaria) 8%, transparent) 38px 39px),
-        radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--primaria) 12%, transparent), transparent 62%),
-        var(--fundo);
+    border-radius: 50%;
+    background: var(--primaria);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 800;
+    border: 3px solid #fff;
+    box-shadow: 0 4px 12px rgba(8, 31, 74, .4);
 }
 
-.mapa-placeholder__texto {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 14px 22px;
-    border-radius: var(--raio-pastilha);
-    background: color-mix(in srgb, var(--superficie) 88%, transparent);
-    color: var(--texto-secundario);
-    font-weight: 700;
-    box-shadow: var(--sombra);
-    backdrop-filter: blur(8px);
+.marcador-mapa--destino span { background: var(--erro); }
+.marcador-mapa--posto span { background: var(--destaque); }
+
+:root[data-tema="escuro"] .leaflet-tile-pane {
+    filter: brightness(.72) contrast(1.15) saturate(.8);
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-tema="auto"] .leaflet-tile-pane {
+        filter: brightness(.72) contrast(1.15) saturate(.8);
+    }
 }
 
 /* ---------- Topo ---------- */
@@ -355,4 +378,95 @@
         padding-top: calc(24px + env(safe-area-inset-top));
         padding-bottom: calc(24px + env(safe-area-inset-bottom));
     }
+
+    .leaflet-bottom.leaflet-right {
+        bottom: calc(24px + env(safe-area-inset-bottom));
+        right: calc(24px + env(safe-area-inset-right));
+    }
+}
+
+/* ---------- Campos de endereço e sugestões ---------- */
+
+.campo--autocomplete {
+    position: relative;
+}
+
+.campo-texto {
+    width: 100%;
+    min-height: var(--toque-min);
+    padding: 0 16px;
+    border-radius: var(--raio-campo);
+    border: 1px solid var(--borda);
+    background: var(--superficie);
+    color: var(--texto);
+    font: inherit;
+}
+
+.campo-texto:focus-visible {
+    outline: var(--borda-foco) solid var(--primaria);
+    outline-offset: 1px;
+}
+
+.sugestoes {
+    position: absolute;
+    z-index: 5;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    max-height: 230px;
+    overflow-y: auto;
+    border-radius: var(--raio-campo);
+    background: var(--superficie);
+    border: 1px solid var(--borda);
+    box-shadow: var(--sombra);
+}
+
+.sugestoes button {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 14px;
+    text-align: left;
+    color: var(--texto);
+    font: inherit;
+    font-size: 14px;
+}
+
+.sugestoes button + button {
+    border-top: 1px solid var(--borda);
+}
+
+.sugestoes button:hover,
+.sugestoes button:focus-visible {
+    background: var(--superficie-2);
+}
+
+.botao--pequeno {
+    min-height: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+}
+
+.campo__ajuda {
+    font-size: 12px;
+    color: var(--texto-secundario);
+}
+
+.resultado-aviso {
+    padding: 10px 12px;
+    border-radius: var(--raio-campo);
+    background: var(--alerta-suave);
+    color: var(--texto);
+    font-size: 13px;
+}
+
+.resultado-salvo {
+    font-size: 12px;
+    color: var(--sucesso);
+    font-weight: 700;
+}
+
+.resultado-posto .botao {
+    min-height: 40px;
+    font-size: 13px;
 }

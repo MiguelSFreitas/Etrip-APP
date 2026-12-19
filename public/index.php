@@ -1,11 +1,10 @@
 <?php
 /**
- * index.php — casca mobile-first do mapa (Etapa A).
+ * index.php — planejador com mapa Leaflet e origem/destino digitados livremente.
  * Login é opcional; é preciso ter um carro selecionado na sessão.
  */
 
 require_once dirname(__DIR__) . '/bootstrap.php';
-
 
 iniciarSessao();
 
@@ -25,16 +24,16 @@ $reabrir = null;
 if (isset($_GET['reabrir']) && usuarioLogado()) {
     $reabrir = etripBuscarHistorico($_GET['reabrir'], idUsuarioLogado());
     if ($reabrir) {
-        $carroReabierto = etripBuscarCarro($reabrir['carro_id']);
-        if ($carroReabierto) {
+        $carroReaberto = etripBuscarCarro($reabrir['carro_id']);
+        if ($carroReaberto) {
             selecionarCarro(
-                $carroReabierto['id'],
-                etripNomeCarro($carroReabierto),
-                etripImagemCarro($carroReabierto)
+                $carroReaberto['id'],
+                etripNomeCarro($carroReaberto),
+                etripImagemCarro($carroReaberto)
             );
             $stmt = conectarBanco()->prepare('UPDATE usuarios SET carro_id = ? WHERE id = ?');
-            $stmt->execute([$carroReabierto['id'], idUsuarioLogado()]);
-            $carro = $carroReabierto;
+            $stmt->execute([$carroReaberto['id'], idUsuarioLogado()]);
+            $carro = $carroReaberto;
         }
     }
 }
@@ -44,37 +43,51 @@ $destinoInicial = $reabrir['destino'] ?? '';
 $bateriaInicial = $reabrir ? (int) round((float) $reabrir['percentual_saida']) : 93;
 $desejadaInicial = $reabrir ? (int) round((float) $reabrir['percentual_chegada']) : 20;
 
-$tituloPagina = 'ETRIP — Mapa';
+$reabrirDados = null;
+if ($reabrir && isset($reabrir['origem_lat'], $reabrir['destino_lat'])) {
+    $reabrirDados = [
+        'origem' => [
+            'nome' => (string) $reabrir['origem'],
+            'lat' => (float) $reabrir['origem_lat'],
+            'lon' => (float) $reabrir['origem_lon'],
+        ],
+        'destino' => [
+            'nome' => (string) $reabrir['destino'],
+            'lat' => (float) $reabrir['destino_lat'],
+            'lon' => (float) $reabrir['destino_lon'],
+        ],
+        'percentual_saida' => $bateriaInicial,
+        'percentual_chegada' => $desejadaInicial,
+    ];
+}
+
+$tiles = etripTilesConfig();
+$tituloPagina = 'ETRIP — Planejar viagem';
 $cssPagina = ['mapa'];
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <?php require_once ETRIP_RAIZ . '/src/Views/head.php'; ?>
+<link rel="stylesheet" href="/assets/vendor/leaflet/leaflet.css">
 </head>
 <body>
     <div class="tela-mapa">
-        <div id="mapa" aria-label="Mapa (em breve)">
-            <div class="mapa-placeholder">
-                <p class="mapa-placeholder__texto">
-                    <?php echo icone('informacao', 'icone--pequeno'); ?> Mapa em breve
-                </p>
-            </div>
-        </div>
+        <div id="mapa" role="application" aria-label="Mapa da viagem"></div>
 
         <header class="topbar-mapa">
             <div class="topbar-mapa__grupo">
                 <a class="botao botao--circulo botao--translucido" href="index.php" aria-label="Ir para o início" title="Início">
                     <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="busca-campo__icone">
                 </a>
-                <button type="button" class="botao botao--circulo botao--translucido" disabled
-                        aria-label="Centralizar minha localização (em breve)" title="em breve">
+                <button type="button" class="botao botao--circulo botao--translucido" id="btn-localizacao"
+                        aria-label="Usar minha localização" title="Minha localização">
                     <?php echo icone('mira'); ?>
                 </button>
-                <button type="button" class="botao botao--circulo botao--translucido" disabled
-                        aria-label="Postos por perto (em breve)" title="em breve">
+                <a class="botao botao--circulo botao--translucido" id="btn-postos" href="postos.php"
+                   aria-label="Ver carregadores por perto" title="Carregadores por perto">
                     <?php echo icone('raio'); ?>
-                </button>
+                </a>
 
                 <?php if (ehVisitante()): ?>
                     <a class="botao botao--pastilha" href="login.php">Entrar</a>
@@ -120,7 +133,7 @@ $cssPagina = ['mapa'];
                                 <?php echo icone('bateria', 'icone--grande'); ?>
                                 <span id="bateria-pct"><?php echo $bateriaInicial; ?>%</span>
                             </span>
-                            <span class="bateria-legenda">Bateria ao sair</span>
+                            <span class="bateria-legenda">Bateria ao sair · <?php echo htmlspecialchars(etripPotenciaTexto($carro['potencia_max_kw'] ?? 0), ENT_QUOTES, 'UTF-8'); ?></span>
                         </div>
                         <?php if (($carro['caminho_imagem'] ?? '') !== ''): ?>
                             <img class="cartao-carro__foto" src="<?php echo htmlspecialchars(etripImagemCarro($carro), ENT_QUOTES, 'UTF-8'); ?>"
@@ -129,7 +142,7 @@ $cssPagina = ['mapa'];
                     </div>
 
                     <label class="sr-only" for="bateria-saida">Bateria ao sair</label>
-                    <input type="range" class="slider" id="bateria-saida" min="0" max="100"
+                    <input type="range" class="slider" id="bateria-saida" min="1" max="100"
                            value="<?php echo $bateriaInicial; ?>">
                 </article>
 
@@ -150,30 +163,30 @@ $cssPagina = ['mapa'];
                 <button type="button" class="folha__fechar" data-fechar aria-label="Fechar"><?php echo icone('fechar'); ?></button>
             </header>
             <div class="folha__corpo">
-                <p class="campo">
+                <div class="campo campo--autocomplete">
                     <label class="etiqueta" for="origem">Origem</label>
-                    <select class="seletor" name="origem" id="origem" required>
-                        <option value="">Selecione a origem</option>
-                        <?php foreach ($cidades as $cidade): ?>
-                            <option value="<?php echo htmlspecialchars($cidade, ENT_QUOTES, 'UTF-8'); ?>"
-                                <?php echo $cidade === $origemInicial ? 'selected' : ''; ?>>
-                                <?php echo htmlspecialchars($cidade, ENT_QUOTES, 'UTF-8'); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </p>
-                <p class="campo">
+                    <input class="campo-texto" type="text" id="origem" autocomplete="off" spellcheck="false"
+                           placeholder="Cidade, bairro ou endereço"
+                           value="<?php echo htmlspecialchars($origemInicial, ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" id="origem_lat" value="">
+                    <input type="hidden" id="origem_lon" value="">
+                    <div class="sugestoes" id="origem-sugestoes" role="listbox" hidden></div>
+                </div>
+                <button type="button" class="botao botao--secundario botao--pequeno" id="origem-geolocalizar">
+                    <?php echo icone('mira', 'icone--pequeno'); ?> Usar minha localização
+                </button>
+
+                <div class="campo campo--autocomplete">
                     <label class="etiqueta" for="destino">Destino</label>
-                    <select class="seletor" name="destino" id="destino" required>
-                        <option value="">Selecione o destino</option>
-                        <?php foreach ($cidades as $cidade): ?>
-                            <option value="<?php echo htmlspecialchars($cidade, ENT_QUOTES, 'UTF-8'); ?>"
-                                <?php echo $cidade === $destinoInicial ? 'selected' : ''; ?>>
-                                <?php echo htmlspecialchars($cidade, ENT_QUOTES, 'UTF-8'); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </p>
+                    <input class="campo-texto" type="text" id="destino" autocomplete="off" spellcheck="false"
+                           placeholder="Cidade, bairro ou endereço"
+                           value="<?php echo htmlspecialchars($destinoInicial, ENT_QUOTES, 'UTF-8'); ?>">
+                    <input type="hidden" id="destino_lat" value="">
+                    <input type="hidden" id="destino_lon" value="">
+                    <div class="sugestoes" id="destino-sugestoes" role="listbox" hidden></div>
+                </div>
+
+                <p class="campo__ajuda">Você pode digitar qualquer local no Brasil. Escolha uma sugestão para maior precisão.</p>
                 <p class="aviso aviso--erro" id="calculo-erro" role="alert"></p>
                 <button type="button" class="botao botao--primario botao--grande" id="btn-calcular">Calcular viagem</button>
             </div>
@@ -189,11 +202,18 @@ $cssPagina = ['mapa'];
                 <div class="campo">
                     <label class="etiqueta" for="bateria-chegada-desejada">Bateria desejada ao chegar</label>
                     <span class="linha-lista__detalhe" id="bateria-chegada-valor"><?php echo $desejadaInicial; ?>%</span>
-                    <input type="range" class="slider" id="bateria-chegada-desejada" min="0" max="100"
+                    <input type="range" class="slider" id="bateria-chegada-desejada" min="0" max="99"
                            value="<?php echo $desejadaInicial; ?>">
                 </div>
-                <button type="button" class="opcao-lista" disabled>Rota mais rápida <span class="opcao-lista__marca">em breve</span></button>
-                <button type="button" class="opcao-lista" disabled>Evitar pedágios <span class="opcao-lista__marca">em breve</span></button>
+                <div class="campo">
+                    <label class="etiqueta" for="raio-postos">Distância para buscar carregadores</label>
+                    <select class="seletor" id="raio-postos">
+                        <option value="10">Até 10 km</option>
+                        <option value="25" selected>Até 25 km</option>
+                        <option value="50">Até 50 km</option>
+                    </select>
+                </div>
+                <p class="campo__ajuda">Rotas e carregadores vêm de serviços atualizados. Quando não há conexão, o ETRIP avisa e usa dados locais.</p>
             </div>
         </section>
     </div>
@@ -201,11 +221,14 @@ $cssPagina = ['mapa'];
     <?php require ETRIP_RAIZ . '/src/Views/menu.php'; ?>
 
     <script>
-        window.ETRIP_VIAGEM_REABERTA = <?php echo $reabrir ? 'true' : 'false'; ?>;
+        window.ETRIP_TILES = <?php echo json_encode($tiles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.ETRIP_REABRIR = <?php echo json_encode($reabrirDados, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     </script>
+    <script src="/assets/vendor/leaflet/leaflet.js"></script>
     <script src="/assets/js/tema.js"></script>
     <script src="/assets/js/menu.js"></script>
     <script src="/assets/js/bottomsheet.js"></script>
+    <script src="/assets/js/mapa.js"></script>
     <script src="/assets/js/calculo.js"></script>
 </body>
 </html>
