@@ -1,0 +1,6 @@
+# Segredos — nunca versionar
+config/chaves.php
+
+# Arquivos locais / ruído de editor
+*.log
+.DS_Store
