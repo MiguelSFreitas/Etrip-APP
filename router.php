@@ -16,6 +16,7 @@ $rotas = [
     '/marcas.php'             => '/public/marcas.php',
     '/modelos.php'            => '/public/modelos.php',
     '/historico.php'          => '/public/historico.php',
+    '/postos.php'             => '/public/postos.php',
     '/404.php'                => '/public/404.php',
     '/admin.php'              => '/public/admin/index.php',
     '/admin_marcas.php'       => '/public/admin/marcas.php',

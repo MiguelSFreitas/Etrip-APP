@@ -61,6 +61,15 @@ if ($reabrir && isset($reabrir['origem_lat'], $reabrir['destino_lat'])) {
     ];
 }
 
+$foco = null;
+if (isset($_GET['foco']) && preg_match('/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/', (string) $_GET['foco'], $partesFoco)) {
+    $focoLat = (float) $partesFoco[1];
+    $focoLon = (float) $partesFoco[2];
+    if (etripRotaPontoValido($focoLat, $focoLon)) {
+        $foco = ['lat' => $focoLat, 'lon' => $focoLon];
+    }
+}
+
 $tiles = etripTilesConfig();
 $tituloPagina = 'ETRIP — Planejar viagem';
 $cssPagina = ['mapa'];
@@ -223,6 +232,7 @@ $cssPagina = ['mapa'];
     <script>
         window.ETRIP_TILES = <?php echo json_encode($tiles, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
         window.ETRIP_REABRIR = <?php echo json_encode($reabrirDados, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+        window.ETRIP_FOCO = <?php echo json_encode($foco, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     </script>
     <script src="/assets/vendor/leaflet/leaflet.js"></script>
     <script src="/assets/js/tema.js"></script>

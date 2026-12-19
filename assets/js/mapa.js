@@ -129,6 +129,12 @@
         atualizarLinkPostos();
         setTimeout(function () { mapa.invalidateSize(); }, 250);
 
+        var foco = window.ETRIP_FOCO;
+        if (foco && isFinite(foco.lat) && isFinite(foco.lon)) {
+            mapa.setView([foco.lat, foco.lon], 16);
+            colocar('posto', foco.lat, foco.lon, '⚡');
+        }
+
         var botaoLocalizacao = document.getElementById('btn-localizacao');
         if (botaoLocalizacao) {
             botaoLocalizacao.addEventListener('click', function () {
