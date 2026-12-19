@@ -52,7 +52,9 @@ $cssPagina = [];
 <body>
     <main class="app">
         <header class="cabecalho-app">
-            <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+            <a href="../index.php" aria-label="Ir para o início">
+                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+            </a>
             <h1 class="titulo">Painel admin</h1>
             <p class="subtitulo">Gerencie o banco ETRIP por áreas.</p>
         </header>

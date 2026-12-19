@@ -20,7 +20,9 @@ $cssPagina = ['marcas'];
 <body>
     <main class="app app--estreito marcas-app">
         <header class="cabecalho-app">
-            <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+            <a href="index.php" aria-label="Ir para o início">
+                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+            </a>
             <div>
                 <h1 class="titulo">Qual é o seu carro?</h1>
                 <p class="subtitulo">Toque na sua marca e eu mostro os modelos.</p>

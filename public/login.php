@@ -14,9 +14,12 @@ if (usuarioLogado()) {
 }
 
 $erro = null;
-$aviso = ($_GET['motivo'] ?? '') === 'historico'
-    ? 'Entre na sua conta para ver seu histórico de viagens.'
-    : null;
+$motivo = $_GET['motivo'] ?? '';
+$avisos = [
+    'historico' => 'Entre na sua conta para ver seu histórico de viagens.',
+    'plus'      => 'Entre na sua conta para assinar o ETRIP+.',
+];
+$aviso = $avisos[$motivo] ?? null;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['visitante'])) {
     marcarVisitante();
@@ -113,11 +116,15 @@ $cssPagina = ['login'];
                 </div>
             </form>
 
-            <form method="post" action="login.php" class="margem-topo">
-                <button type="submit" name="visitante" value="1" class="botao botao--secundario botao--grande">
-                    Continuar sem login
-                </button>
-            </form>
+            <?php if ($motivo === 'plus'): ?>
+                <p class="login-link"><a href="index.php">Voltar para o início</a></p>
+            <?php else: ?>
+                <form method="post" action="login.php" class="margem-topo">
+                    <button type="submit" name="visitante" value="1" class="botao botao--secundario botao--grande">
+                        Continuar sem login
+                    </button>
+                </form>
+            <?php endif; ?>
 
             <p class="login-link">Não tem conta? <a href="cadastro.php">Criar conta</a></p>
             <p class="login-dica">Sem login você ainda pode escolher carro e calcular rotas.</p>

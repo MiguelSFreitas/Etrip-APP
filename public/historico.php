@@ -36,7 +36,9 @@ $cssPagina = [];
         <?php require ETRIP_RAIZ . '/src/Views/voltar_inicio.php'; ?>
 
         <header class="cabecalho-app">
-            <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+            <a href="index.php" aria-label="Ir para o início">
+                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+            </a>
             <h1 class="titulo">Suas viagens</h1>
             <p class="subtitulo">Toque em um card para reabrir a simulação.</p>
         </header>

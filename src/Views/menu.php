@@ -59,14 +59,25 @@ $iniciais = strtoupper(mb_substr($nomeUsuario, 0, 1, 'UTF-8') ?: 'E');
             </a>
         <?php endif; ?>
 
-        <button type="button" class="cartao cartao--suave linha-lista" data-abrir="plus-folha">
-            <span class="linha-lista__inicial"><?php echo icone('estrela'); ?></span>
-            <span class="linha-lista__corpo">
-                <span class="linha-lista__nome">ETRIP+ — Assinar</span>
-                <span class="linha-lista__detalhe">Rotas inteligentes, estatísticas e muito mais</span>
-            </span>
-            <span class="linha-lista__seta"><?php echo icone('seta'); ?></span>
-        </button>
+        <?php if ($logado): ?>
+            <button type="button" class="cartao cartao--suave linha-lista" data-abrir="plus-folha">
+                <span class="linha-lista__inicial"><?php echo icone('estrela'); ?></span>
+                <span class="linha-lista__corpo">
+                    <span class="linha-lista__nome">ETRIP+ — Assinar</span>
+                    <span class="linha-lista__detalhe">Rotas inteligentes, estatísticas e muito mais</span>
+                </span>
+                <span class="linha-lista__seta"><?php echo icone('seta'); ?></span>
+            </button>
+        <?php else: ?>
+            <a class="cartao cartao--suave linha-lista" href="login.php?motivo=plus">
+                <span class="linha-lista__inicial"><?php echo icone('estrela'); ?></span>
+                <span class="linha-lista__corpo">
+                    <span class="linha-lista__nome">ETRIP+ — Assinar</span>
+                    <span class="linha-lista__detalhe">Entre na sua conta para assinar</span>
+                </span>
+                <span class="linha-lista__seta"><?php echo icone('seta'); ?></span>
+            </a>
+        <?php endif; ?>
 
         <div class="cartao cartao--grande">
            
@@ -182,7 +193,9 @@ $iniciais = strtoupper(mb_substr($nomeUsuario, 0, 1, 'UTF-8') ?: 'E');
         <button type="button" class="folha__fechar" data-fechar aria-label="Fechar"><?php echo icone('fechar'); ?></button>
     </header>
     <div class="folha__corpo">
-        <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app logo-app--centralizado">
+        <a href="index.php" class="logo-app--centralizado" aria-label="Ir para o início">
+            <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+        </a>
         <div class="cartao cartao--suave">
             <div class="linha-lista"><span class="linha-lista__inicial"><?php echo icone('raio'); ?></span><span class="linha-lista__corpo"><span class="linha-lista__nome">Rotas inteligentes</span></span></div>
             <div class="linha-lista"><span class="linha-lista__inicial"><?php echo icone('lista'); ?></span><span class="linha-lista__corpo"><span class="linha-lista__nome">Estatísticas</span></span></div>

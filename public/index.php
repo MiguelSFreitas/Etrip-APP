@@ -64,8 +64,8 @@ $cssPagina = ['mapa'];
 
         <header class="topbar-mapa">
             <div class="topbar-mapa__grupo">
-                <a class="botao botao--circulo botao--translucido" href="marcas.php" aria-label="Trocar carro" title="Trocar carro">
-                    <img src="/assets/img/etrip-logo-mini.png" alt="" class="busca-campo__icone">
+                <a class="botao botao--circulo botao--translucido" href="index.php" aria-label="Ir para o início" title="Início">
+                    <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="busca-campo__icone">
                 </a>
                 <button type="button" class="botao botao--circulo botao--translucido" disabled
                         aria-label="Centralizar minha localização (em breve)" title="em breve">
@@ -96,7 +96,7 @@ $cssPagina = ['mapa'];
             <div class="bottomsheet__corpo">
                 <div class="busca-linha">
                     <button type="button" class="busca-campo" id="busca-campo" data-abrir="busca-folha">
-                        <img src="/assets/img/etrip-logo-mini.png" alt="" class="busca-campo__icone">
+                        <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="busca-campo__icone">
                         <span class="busca-campo__texto" id="busca-campo-texto">
                             <?php echo $destinoInicial !== '' ? htmlspecialchars($destinoInicial, ENT_QUOTES, 'UTF-8') : 'Para onde vamos?'; ?>
                         </span>
