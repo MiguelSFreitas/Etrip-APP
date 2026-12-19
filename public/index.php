@@ -246,10 +246,10 @@ $cssPagina = ['mapa'];
         window.ETRIP_FOCO = <?php echo json_encode($foco, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
     </script>
     <script src="/assets/vendor/leaflet/leaflet.js"></script>
-    <script src="/assets/js/tema.js"></script>
-    <script src="/assets/js/menu.js"></script>
-    <script src="/assets/js/bottomsheet.js"></script>
-    <script src="/assets/js/mapa.js"></script>
-    <script src="/assets/js/calculo.js"></script>
+    <script src="/assets/js/tema.js?v=<?php echo etripVersaoAsset('js/tema.js'); ?>"></script>
+    <script src="/assets/js/menu.js?v=<?php echo etripVersaoAsset('js/menu.js'); ?>"></script>
+    <script src="/assets/js/bottomsheet.js?v=<?php echo etripVersaoAsset('js/bottomsheet.js'); ?>"></script>
+    <script src="/assets/js/mapa.js?v=<?php echo etripVersaoAsset('js/mapa.js'); ?>"></script>
+    <script src="/assets/js/calculo.js?v=<?php echo etripVersaoAsset('js/calculo.js'); ?>"></script>
 </body>
 </html>

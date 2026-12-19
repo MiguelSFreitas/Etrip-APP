@@ -7,6 +7,14 @@
 
 define('ETRIP_RAIZ', __DIR__);
 
+/** Versão automática dos assets: muda quando o arquivo é alterado no deploy. */
+function etripVersaoAsset(string $caminho): string
+{
+    $arquivo = ETRIP_RAIZ . '/assets/' . ltrim($caminho, '/');
+    $versao = @filemtime($arquivo);
+    return $versao === false ? '1' : (string) $versao;
+}
+
 require_once ETRIP_RAIZ . '/src/auth.php';
 require_once ETRIP_RAIZ . '/src/Infra/Query.php';
 

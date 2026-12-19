@@ -42,10 +42,10 @@ if (is_string($folhasCss)) {
     })();
 </script>
 
-<link rel="stylesheet" href="/assets/css/tema.css">
-<link rel="stylesheet" href="/assets/css/base.css">
+<link rel="stylesheet" href="/assets/css/tema.css?v=<?php echo etripVersaoAsset('css/tema.css'); ?>">
+<link rel="stylesheet" href="/assets/css/base.css?v=<?php echo etripVersaoAsset('css/base.css'); ?>">
 <?php foreach ($folhasCss as $folhaCss): ?>
     <?php if (preg_match('/^[a-z0-9-]+$/', $folhaCss)): ?>
-        <link rel="stylesheet" href="/assets/css/<?php echo $folhaCss; ?>.css">
+        <link rel="stylesheet" href="/assets/css/<?php echo $folhaCss; ?>.css?v=<?php echo etripVersaoAsset('css/' . $folhaCss . '.css'); ?>">
     <?php endif; ?>
 <?php endforeach; ?>
