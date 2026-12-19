@@ -35,7 +35,7 @@ if (isset($rotas[$caminho])) {
 
 $partes = explode('/', trim($caminho, '/'));
 $primeira = $partes[0] ?? '';
-$pastasBloqueadas = ['src', 'SQL', 'App', 'config', 'public'];
+$pastasBloqueadas = ['src', 'SQL', 'App', 'config', 'public', 'backend'];
 
 if (
     in_array($primeira, $pastasBloqueadas, true) ||

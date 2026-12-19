@@ -22,6 +22,15 @@ require_once ETRIP_RAIZ . '/src/Modelos/HistoricoModel.php';
 require_once ETRIP_RAIZ . '/src/Servicos/CalculoServico.php';
 require_once ETRIP_RAIZ . '/src/Servicos/CidadeServico.php';
 
+// Etapa 2: integrações com APIs externas (cache -> API -> fallback local).
+require_once ETRIP_RAIZ . '/backend/servicos/HttpServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/CacheServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/CoordenadaServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/FallbackLocalServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/GeocodingServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/RotaServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/PostosServico.php';
+
 // Helpers de visualização (funções apenas; HTML fica nos partials).
 require_once ETRIP_RAIZ . '/src/Views/icones.php';
 require_once ETRIP_RAIZ . '/src/Views/admin_comum.php';
