@@ -149,7 +149,10 @@ $cssPagina = [];
                 </p>
                 <p class="campo">
                     <label class="etiqueta" for="potencia_max_kw">Potência máx. (kW)</label>
-                    <input class="entrada" type="number" step="0.01" name="potencia_max_kw" id="potencia_max_kw" value="<?php echo htmlspecialchars($carro['potencia_max_kw'], ENT_QUOTES, 'UTF-8'); ?>">
+                    <input class="entrada" type="number" min="0" step="0.01" name="potencia_max_kw" id="potencia_max_kw"
+                           placeholder="Não informada"
+                           value="<?php echo (float) $carro['potencia_max_kw'] > 0 ? htmlspecialchars($carro['potencia_max_kw'], ENT_QUOTES, 'UTF-8') : ''; ?>">
+                    <span class="campo__ajuda">Deixe em branco ou zero quando a ficha técnica não informar. O ETRIP mostrará “Potência não informada” e não inventará tempo de recarga.</span>
                 </p>
                 <p class="campo">
                     <label class="etiqueta" for="carroceria">Carroceria</label>

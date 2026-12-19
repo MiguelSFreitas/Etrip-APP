@@ -76,3 +76,41 @@ foreach ($casos as $rotulo => [$km, $saida, $chegada, $postosCaso]) {
 
 echo 'Conector CCS2 aceita: ' . json_encode(etripConectoresAceitos('CCS2')) . "\n";
 echo 'Potência 0: ' . etripPotenciaTexto(0) . ' | Potência 150: ' . etripPotenciaTexto(150) . "\n";
+
+/** Etapa 2.7: 0 = informação ausente, nunca uma ficha técnica inventada. */
+function etripAfirmar(bool $condicao, string $descricao): void
+{
+    echo ($condicao ? 'OK   ' : 'FALHA') . ' ' . $descricao . "\n";
+    if (!$condicao) {
+        $GLOBALS['etripFalhas'] = ($GLOBALS['etripFalhas'] ?? 0) + 1;
+    }
+}
+
+$semPotencia = etripViagemCalcular([
+    'carro' => $carro,
+    'origem' => $origem,
+    'destino' => $destino,
+    'percentual_saida' => 90,
+    'percentual_chegada' => 20,
+    'rota' => rotaDeTeste(250, 420, $geometria),
+    'postos' => [postoDeTeste(4, -20.3155, -40.33, 0.0, 'operacional', 'CCS (Type 2)')],
+]);
+
+etripAfirmar(etripPotenciaTexto(0) === 'Potência não informada', 'potência 0 vira “Potência não informada”');
+etripAfirmar(strpos(etripPotenciaTexto(0), '0 kW') === false, 'nenhum “0 kW” é exibido');
+etripAfirmar(strpos(etripPotenciaTexto(150), '150 kW') !== false, 'potência conhecida mantém a unidade');
+etripAfirmar($semPotencia['tempo_recarga_min'] === null, 'posto sem potência não recebe tempo de recarga inventado');
+etripAfirmar(
+    strpos((string) $semPotencia['aviso'], 'não informada') !== false,
+    'aviso legível explica a ausência da potência'
+);
+etripAfirmar(
+    $semPotencia['erro'] === false && $semPotencia['situacao'] === 'chega_sem_reserva',
+    'carro sem potência informada ainda calcula as 3 situações'
+);
+
+if (($GLOBALS['etripFalhas'] ?? 0) > 0) {
+    fwrite(STDERR, "Falhas: " . $GLOBALS['etripFalhas'] . "\n");
+    exit(1);
+}
+echo 'Todas as verificações de potência passaram.' . "\n";

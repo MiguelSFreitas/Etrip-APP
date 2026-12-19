@@ -122,7 +122,11 @@ $cssPagina = [];
                 <p class="campo"><label class="etiqueta" for="carro-consumo">Consumo (kWh/km)</label><input class="entrada" type="number" step="0.001" name="consumo_kwh_km" id="carro-consumo" required></p>
                 <p class="campo"><label class="etiqueta" for="carro-autonomia">Autonomia (km)</label><input class="entrada" type="number" name="autonomia_km" id="carro-autonomia" required></p>
                 <p class="campo"><label class="etiqueta" for="carro-conector">Conector</label><input class="entrada" type="text" name="conector" id="carro-conector" placeholder="CCS2"></p>
-                <p class="campo"><label class="etiqueta" for="carro-potencia">Potência máx. (kW)</label><input class="entrada" type="number" step="0.01" name="potencia_max_kw" id="carro-potencia"></p>
+                <p class="campo">
+                    <label class="etiqueta" for="carro-potencia">Potência máx. (kW)</label>
+                    <input class="entrada" type="number" min="0" step="0.01" name="potencia_max_kw" id="carro-potencia" placeholder="Não informada">
+                    <span class="campo__ajuda">Deixe em branco ou zero quando a ficha técnica não informar. O ETRIP mostrará “Potência não informada” e não inventará tempo de recarga.</span>
+                </p>
                 <p class="campo"><label class="etiqueta" for="carro-carroceria">Carroceria</label><input class="entrada" type="text" name="carroceria" id="carro-carroceria" placeholder="Hatch / SUV"></p>
                 <p class="campo"><label class="etiqueta" for="carro-imagem">Imagem (caminho)</label><input class="entrada" type="text" name="caminho_imagem" id="carro-imagem" placeholder="assets/img/carros/exemplo.png"></p>
 
