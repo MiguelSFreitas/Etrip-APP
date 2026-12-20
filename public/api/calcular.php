@@ -101,15 +101,37 @@ try {
         (float) $origem['lat'], (float) $origem['lon'],
         (float) $destino['lat'], (float) $destino['lon']
     );
-    if (!empty($rota['erro']) || (float) ($rota['distancia_km'] ?? 0) <= 0) {
-        etripApiResponder(etripViagemCalcular([
-            'carro' => $carro,
+    $fonteRota = (string) ($rota['fonte'] ?? 'local');
+    if ($fonteRota !== 'api') {
+        $fontes[] = $fonteRota;
+    }
+    if (!empty($rota['aviso'])) {
+        $avisos[] = (string) $rota['aviso'];
+    }
+    if ((float) ($rota['distancia_km'] ?? 0) <= 0) {
+        // Sem ORS, sem cache e sem fallback local: não inventamos distância.
+        etripApiResponder([
+            'erro' => true,
+            'situacao' => 'inviavel_com_seguranca',
+            'classificacao_seguranca' => 'inviavel_com_seguranca',
+            'classificacao_texto' => 'Inviável com segurança',
+            'titulo' => 'Não foi possível planejar com segurança agora',
+            'descricao' => 'Não foi possível planejar com segurança agora. Tente novamente em alguns instantes.',
+            'distancia_km' => null,
+            'duracao_min' => null,
+            'geometria' => [],
+            'paradas' => [],
+            'trechos' => [],
+            'postos_consultados' => [],
             'origem' => $origem,
             'destino' => $destino,
             'percentual_saida' => $saida,
             'percentual_chegada' => $chegada,
-            'rota' => etripRotaErro(),
-        ]));
+            'avisos' => array_values(array_unique(array_filter(
+                $avisos, fn($a) => is_string($a) && $a !== ''
+            ))),
+            'fonte' => 'local',
+        ]);
     }
 
     $planejamento = etripParadasCalcular([
@@ -119,7 +141,11 @@ try {
         'carro' => $carro,
         'bateria_inicial_percentual' => $saida,
         'bateria_desejada_percentual' => $chegada,
-        'fonte_rota' => (string) ($rota['fonte'] ?? 'api'),
+        'origem_lat' => (float) $origem['lat'],
+        'origem_lon' => (float) $origem['lon'],
+        'destino_lat' => (float) $destino['lat'],
+        'destino_lon' => (float) $destino['lon'],
+        'fonte_rota' => $fonteRota,
     ]);
 
     $resultado = etripViagemCalcular([
@@ -137,35 +163,42 @@ try {
         ),
     ]);
 
-    // Dados do planejamento de múltiplas paradas para o mapa e a linha do tempo.
-    $resultado['paradas'] = (array) ($planejamento['paradas'] ?? []);
-    $resultado['postos_consultados'] = (array) ($planejamento['postos_consultados'] ?? []);
+    // O motor é a fonte única de segurança, tempo, paradas e geometria final.
+    foreach ([
+        'situacao', 'classificacao_seguranca', 'titulo', 'descricao',
+        'distancia_km', 'duracao_min', 'tempo_carga_min', 'tempo_total_min',
+        'geometria', 'paradas', 'trechos', 'postos_consultados',
+        'bateria_final_percentual', 'trecho_problematico_km',
+        'reserva_percentual_efetiva', 'consultas_ocm', 'consultas_ors',
+        'iteracoes', 'conferencia_rota_real', 'fonte',
+    ] as $campo) {
+        if (array_key_exists($campo, $planejamento)) {
+            $resultado[$campo] = $planejamento[$campo];
+        }
+    }
     $resultado['situacao_paradas'] = (string) ($planejamento['situacao'] ?? 'ok');
-    $resultado['tempo_carga_min'] = (int) ($planejamento['tempo_carga_min'] ?? 0);
-    $resultado['tempo_total_min'] = (int) ($planejamento['tempo_total_min'] ?? 0);
-    $resultado['bateria_final_percentual'] = $planejamento['bateria_final_percentual'] ?? null;
-    $resultado['trecho_problematico_km'] = $planejamento['trecho_problematico_km'] ?? null;
-    $resultado['reserva_percentual_efetiva'] = $planejamento['reserva_percentual_efetiva'] ?? null;
+    $resultado['percentual_saida'] = $saida;
+    $resultado['percentual_chegada'] = $chegada;
+    $resultado['erro'] = (bool) ($planejamento['situacao'] === 'inviavel_com_seguranca');
+
+    $classificacao = (string) ($planejamento['classificacao_seguranca'] ?? 'inviavel_com_seguranca');
+    $resultado['classificacao_texto'] = [
+        'seguro' => 'Seguro',
+        'com_atencao' => 'Com atenção',
+        'inviavel_com_seguranca' => 'Inviável com segurança',
+    ][$classificacao] ?? 'Inviável com segurança';
+
+    // Cada ponto carrega sua reserva efetiva e o posto completo, sem duplicar.
+    foreach ($resultado['paradas'] as &$parada) {
+        $parada['reserva_percentual'] = (float) ($parada['reserva_percentual'] ?? RESERVA_MINIMA_PERCENTUAL);
+        $parada['posto'] = (array) $parada['posto'];
+    }
+    unset($parada);
 
     $resultado['avisos'] = array_values(array_unique(array_filter(array_merge(
         (array) ($resultado['avisos'] ?? []),
         (array) ($planejamento['avisos'] ?? [])
     ), fn($a) => is_string($a) && $a !== '')));
-
-    // O texto acompanha o planejamento de múltiplas paradas, não a regra
-    // antiga de uma única parada.
-    $quantidade = count($resultado['paradas']);
-    $situacaoParadas = (string) $resultado['situacao_paradas'];
-    if ($situacaoParadas === 'inviavel_com_seguranca') {
-        $resultado['titulo'] = 'Inviável com segurança';
-        $resultado['descricao'] = 'Não encontramos um carregador compatível e operacional que garanta a chegada com a reserva mínima. Não recomendamos seguir esta viagem com a bateria atual.';
-    } elseif ($situacaoParadas === 'exige_planejamento_especial') {
-        $resultado['titulo'] = 'Planejamento especial necessário';
-        $resultado['descricao'] = 'Esta viagem exigiria muitas paradas. Revise o veículo, a bateria de saída ou o destino.';
-    } elseif ($quantidade > 0) {
-        $resultado['titulo'] = 'Viagem com ' . $quantidade . ($quantidade === 1 ? ' parada' : ' paradas');
-        $resultado['descricao'] = 'Rota calculada com recargas suficientes para manter a reserva mínima em cada trecho.';
-    }
 } catch (RuntimeException $e) {
     // Mensagens aqui são próprias do usuário; exceções internas nunca são expostas.
     etripApiErro($e->getMessage(), 400);

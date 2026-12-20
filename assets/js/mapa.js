@@ -9,11 +9,16 @@
     var grupos = { paradas: null, carregadores: null };
     var marcadores = { origem: null, destino: null };
     var marcadoresParadas = {};
+    var marcadoresBackup = [];
+    var paradaDestacada = null;
+    var LIMITE_CARREGADORES = 20;
+    var paddingInferior = 30;
+    var ultimosLimites = null;
     var estado = { viagemAtiva: false, postos: [], paradas: [], mostrarCarregadores: true };
     var regiao = { temporizador: null, controle: null, chave: '' };
     var config = window.ETRIP_TILES || {
         url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        atribuicao: '© OpenStreetMap',
+        atribuicao: '© OpenStreetMap contributors · Dados de carregadores: Open Charge Map',
         maxZoom: 19
     };
 
@@ -40,12 +45,107 @@
         return 'Status não informado';
     }
 
+    function textoOu(valor, alternativo) {
+        return valor === null || valor === undefined || String(valor).trim() === ''
+            ? alternativo : String(valor);
+    }
+
+    function potenciaTexto(posto) {
+        var valor = Number(posto && posto.potencia_max_kw);
+        if (!isFinite(valor) || valor <= 0) {
+            return 'Potência não informada';
+        }
+        return valor.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kW';
+    }
+
+    function conectoresTexto(posto) {
+        var lista = ((posto && posto.conectores) || []).map(function (conector) {
+            var tipo = textoOu(conector && conector.tipo, '');
+            var potencia = Number(conector && conector.potencia_kw);
+            if (tipo && isFinite(potencia) && potencia > 0) {
+                return tipo + ' (' + potencia.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kW)';
+            }
+            return tipo;
+        }).filter(Boolean);
+        if (!lista.length) {
+            return 'Conectores não informados';
+        }
+        return lista.filter(function (valor, indice, array) {
+            return array.indexOf(valor) === indice;
+        }).join(', ');
+    }
+
+    function atualizadoTexto(valor) {
+        if (!valor) {
+            return 'Atualização não informada';
+        }
+        var data = new Date(String(valor));
+        if (isNaN(data.getTime())) {
+            return 'Atualizado em ' + String(valor);
+        }
+        return 'Atualizado em ' + data.toLocaleString('pt-BR', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    function linhaPopup(rotulo, valor) {
+        if (!valor) {
+            return '';
+        }
+        return '<div class="popup-posto__linha"><span>' + escapar(rotulo) +
+            '</span><strong>' + escapar(valor) + '</strong></div>';
+    }
+
+    function opcoesAjuste() {
+        return {
+            paddingTopLeft: [30, 24],
+            paddingBottomRight: [30, paddingInferior],
+            maxZoom: 14
+        };
+    }
+
+    /** O bottom sheet informa a altura atual; a rota nunca fica atrás dele. */
+    function definirPaddingInferior(valor, opcoes) {
+        opcoes = opcoes || {};
+        var numero = Number(valor);
+        if (!isFinite(numero) || numero <= 0) {
+            return;
+        }
+        var disponivel = mapa ? Math.max(120, mapa.getSize().y - 60) : Math.max(120, window.innerHeight - 60);
+        paddingInferior = Math.max(24, Math.min(Math.round(numero), disponivel));
+        if (mapa && !opcoes.semInvalidar) {
+            mapa.invalidateSize({ pan: false, animate: false });
+        }
+        if (opcoes.reajustar && mapa && ultimosLimites && ultimosLimites.isValid && ultimosLimites.isValid()) {
+            mapa.fitBounds(ultimosLimites, opcoesAjuste());
+        }
+    }
+
+    function aoPainelSoltar(valor) {
+        definirPaddingInferior(valor || paddingInferior, { reajustar: true });
+    }
+
     function icone(tipo, texto, classeExtra) {
+        var classes = {
+            origem: 'marcador-mapa marcador-mapa--origem',
+            destino: 'marcador-mapa marcador-mapa--destino',
+            parada: 'marcador-mapa marcador-mapa--parada',
+            backup: 'marcador-mapa marcador-mapa--backup',
+            carregador: 'marcador-mapa marcador-mapa--carregador',
+            posto: 'marcador-mapa marcador-mapa--posto'
+        };
+        var tamanhos = {
+            origem: [44, 44], destino: [44, 44], parada: [48, 48],
+            backup: [22, 22], carregador: [26, 26], posto: [30, 30]
+        };
+        var tamanho = tamanhos[tipo] || [30, 30];
         return L.divIcon({
-            className: 'marcador-mapa marcador-mapa--' + tipo + (classeExtra || ''),
+            className: (classes[tipo] || 'marcador-mapa marcador-mapa--' + tipo) + (classeExtra || ''),
             html: '<span>' + escapar(texto) + '</span>',
-            iconSize: tipo === 'carregador' ? [24, 24] : [30, 30],
-            iconAnchor: tipo === 'carregador' ? [12, 12] : [15, 15]
+            iconSize: tamanho,
+            iconAnchor: [tamanho[0] / 2, tamanho[1] / 2],
+            popupAnchor: [0, -Math.round(tamanho[1] / 2) + 2]
         });
     }
 
@@ -56,9 +156,12 @@
         if (marcadores[tipo]) {
             mapa.removeLayer(marcadores[tipo]);
         }
+        var zIndex = { origem: 700, destino: 700, posto: 600 };
         marcadores[tipo] = L.marker([lat, lon], {
             icon: icone(tipo, texto),
-            zIndexOffset: tipo === 'posto' ? 100 : 400
+            zIndexOffset: zIndex[tipo] || 400,
+            keyboard: true,
+            riseOnHover: true
         }).addTo(mapa);
         return marcadores[tipo];
     }
@@ -84,22 +187,58 @@
         }
     }
 
-    function popupPosto(posto, titulo) {
-        var conectores = (posto.conectores || []).map(function (c) {
-            return c.tipo;
-        }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ');
-        var partes = [
-            '<strong>' + escapar(titulo || posto.nome) + '</strong>',
-            escapar([posto.cidade, posto.uf].filter(Boolean).join(' · ')),
-            escapar(statusTexto(posto.status))
+    function popupPosto(posto, titulo, classeExtra, extras) {
+        posto = posto || {};
+        var local = [posto.cidade, posto.uf].filter(Boolean).join(' · ');
+        var html = '<div class="popup-posto' + (classeExtra || '') + '">' +
+            '<strong class="popup-posto__titulo">' + escapar(titulo || textoOu(posto.nome, 'Carregador')) + '</strong>';
+        html += linhaPopup('Endereço', textoOu(posto.endereco, 'Endereço não informado'));
+        if (local) {
+            html += linhaPopup('Local', local);
+        }
+        html += linhaPopup('Potência', potenciaTexto(posto));
+        html += linhaPopup('Conectores', conectoresTexto(posto));
+        html += linhaPopup('Status', statusTexto(posto.status));
+        html += linhaPopup('Atualização', atualizadoTexto(posto.atualizado_em));
+        html += (extras || []).join('');
+        return html + '</div>';
+    }
+
+    function popupParada(parada) {
+        var posto = parada.posto || {};
+        var titulo = 'Parada ' + textoOu(parada.ordem, '?') + ' · ' + textoOu(posto.nome, 'Carregador');
+        var chegada = Number(parada.bateria_chegada);
+        var saida = Number(parada.bateria_saida);
+        var minutos = parada.minutos_carga;
+        var extras = [
+            linhaPopup('Bateria ao chegar', isFinite(chegada) ? chegada + '%' : 'Não informada'),
+            linhaPopup('Bateria ao sair', isFinite(saida) ? saida + '%' : 'Não informada'),
+            linhaPopup('Tempo de carga', minutos === null || minutos === undefined
+                ? 'Não informado' : minutos + ' min'),
+            linhaPopup('Km acumulado', isFinite(Number(parada.km_acumulado))
+                ? Number(parada.km_acumulado).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km'
+                : 'Não informado'),
+            linhaPopup('Motivo', textoOu(parada.motivo, 'Parada necessária para manter a reserva'))
         ];
-        if (posto.endereco) {
-            partes.push(escapar(posto.endereco));
+        if (parada.backup) {
+            extras.push(linhaPopup('Reserva', textoOu(parada.backup.nome, 'Carregador alternativo')));
+        } else if (parada.sem_backup_seguro) {
+            extras.push(linhaPopup('Reserva', 'Sem alternativa segura próxima'));
         }
-        if (conectores) {
-            partes.push(escapar(conectores));
+        return popupPosto(posto, titulo, ' popup-posto--parada', extras);
+    }
+
+    function popupBackup(backup) {
+        var extras = [];
+        if (isFinite(Number(backup.distancia_km))) {
+            extras.push(linhaPopup('Distância', Number(backup.distancia_km).toLocaleString('pt-BR',
+                { maximumFractionDigits: 1 }) + ' km'));
         }
-        return '<div class="popup-posto">' + partes.join('<br>') + '</div>';
+        if (isFinite(Number(backup.bateria_chegada))) {
+            extras.push(linhaPopup('Bateria ao chegar', Number(backup.bateria_chegada) + '%'));
+        }
+        return popupPosto(backup, 'Posto reserva · ' + textoOu(backup.nome, 'Carregador alternativo'),
+            ' popup-posto--backup', extras);
     }
 
     function desenharCarregadores(postos, paradas) {
@@ -111,19 +250,25 @@
         var usados = {};
         (paradas || []).forEach(function (parada) {
             usados[chavePosto(parada.posto || {})] = true;
+            if (parada.backup) {
+                usados[chavePosto(parada.backup)] = true;
+            }
         });
         var vistos = {};
+        var quantos = 0;
         (postos || []).forEach(function (posto) {
             var lat = Number(posto.lat);
             var lon = Number(posto.lon);
             var chave = chavePosto(posto);
-            if (!pontoAtendido(lat, lon) || vistos[chave] || usados[chave]) {
+            if (quantos >= LIMITE_CARREGADORES || !pontoAtendido(lat, lon) || vistos[chave] || usados[chave]) {
                 return;
             }
             vistos[chave] = true;
+            quantos++;
             L.marker([lat, lon], {
                 icon: icone('carregador', '⚡'),
-                zIndexOffset: 50
+                zIndexOffset: 50,
+                keyboard: true
             }).bindPopup(popupPosto(posto)).addTo(grupos.carregadores);
         });
     }
@@ -151,16 +296,32 @@
 
         var origem = dados.origem || {};
         var destino = dados.destino || {};
+        var bateriaAtual = Number(dados.percentual_saida);
+        var bateriaFinal = dados.bateria_final_percentual;
+        if (bateriaFinal === null || bateriaFinal === undefined) {
+            bateriaFinal = (dados.bateria || {}).chegada_percentual;
+        }
         var marcadorOrigem = colocar('origem', Number(origem.lat), Number(origem.lon), 'A');
-        if (marcadorOrigem && origem.nome) {
-            marcadorOrigem.bindPopup('<strong>Origem</strong><br>' + escapar(origem.nome));
+        if (marcadorOrigem) {
+            var origemExtras = [linhaPopup('Bateria ao sair', isFinite(bateriaAtual) ? bateriaAtual + '%' : 'Não informada')];
+            marcadorOrigem.bindPopup(popupPosto(
+                { nome: textoOu(origem.nome, 'Origem'), endereco: '', cidade: '', uf: '' },
+                'Origem · ' + textoOu(origem.nome, 'Origem'), '', origemExtras
+            ));
         }
         var marcadorDestino = colocar('destino', Number(destino.lat), Number(destino.lon), 'B');
-        if (marcadorDestino && destino.nome) {
-            marcadorDestino.bindPopup('<strong>Destino</strong><br>' + escapar(destino.nome));
+        if (marcadorDestino) {
+            var destinoExtras = [linhaPopup('Bateria estimada', isFinite(Number(bateriaFinal))
+                ? Number(bateriaFinal) + '%' : 'Não informada')];
+            marcadorDestino.bindPopup(popupPosto(
+                { nome: textoOu(destino.nome, 'Destino'), endereco: '', cidade: '', uf: '' },
+                'Destino · ' + textoOu(destino.nome, 'Destino'), '', destinoExtras
+            ));
         }
 
         marcadoresParadas = {};
+        marcadoresBackup = [];
+        paradaDestacada = null;
         estado.paradas.forEach(function (parada) {
             var posto = parada.posto || {};
             var lat = Number(posto.lat);
@@ -168,20 +329,28 @@
             if (!pontoAtendido(lat, lon)) {
                 return;
             }
-            var titulo = 'Parada ' + parada.ordem + ' · ' + posto.nome;
-            var detalhes = popupPosto(posto, titulo) + '<br>' +
-                escapar('Chega com ' + parada.bateria_chegada + '% · sai com ' + parada.bateria_saida + '%');
-            if (parada.minutos_carga != null) {
-                detalhes += '<br>' + escapar('Recarga estimada: ' + parada.minutos_carga + ' min');
-            }
-            if (parada.backup) {
-                detalhes += '<br>' + escapar('Backup: ' + (parada.backup.nome || 'carregador alternativo'));
-            }
+            var ordem = String(textoOu(parada.ordem, Object.keys(marcadoresParadas).length + 1));
             var marcador = L.marker([lat, lon], {
-                icon: icone('parada', String(parada.ordem)),
-                zIndexOffset: 250
-            }).bindPopup(detalhes).addTo(grupos.paradas);
-            marcadoresParadas[parada.ordem] = marcador;
+                icon: icone('parada', ordem),
+                zIndexOffset: 450,
+                keyboard: true,
+                riseOnHover: true,
+                title: 'Parada ' + ordem + ' · ' + textoOu(posto.nome, 'Carregador')
+            }).bindPopup(popupParada(parada)).addTo(grupos.paradas);
+            marcadoresParadas[ordem] = marcador;
+
+            var backup = parada.backup;
+            var backupLat = backup ? Number(backup.lat) : NaN;
+            var backupLon = backup ? Number(backup.lon) : NaN;
+            if (backup && pontoAtendido(backupLat, backupLon)) {
+                var marcadorBackup = L.marker([backupLat, backupLon], {
+                    icon: icone('backup', '⚡'),
+                    zIndexOffset: 200,
+                    keyboard: true,
+                    title: 'Posto reserva · ' + textoOu(backup.nome, 'Carregador alternativo')
+                }).bindPopup(popupBackup(backup)).addTo(grupos.paradas);
+                marcadoresBackup.push(marcadorBackup);
+            }
         });
 
         desenharCarregadores(estado.postos, estado.paradas);
@@ -195,7 +364,10 @@
             ]);
         }
         if (limites.isValid && limites.isValid()) {
-            mapa.fitBounds(limites, { padding: [30, 30], maxZoom: 14 });
+            ultimosLimites = limites;
+            mapa.fitBounds(limites, opcoesAjuste());
+        } else {
+            ultimosLimites = null;
         }
     }
 
@@ -228,8 +400,11 @@
             }
         });
         marcadoresParadas = {};
+        marcadoresBackup = [];
+        paradaDestacada = null;
         limparGrupo(grupos.paradas);
         limparGrupo(grupos.carregadores);
+        ultimosLimites = null;
         estado.viagemAtiva = false;
         estado.paradas = [];
         estado.postos = [];
@@ -437,8 +612,18 @@
         }
         mapa = L.map(noMapa, { zoomControl: false, preferCanvas: true })
             .setView([-20.3155, -40.3128], 7);
+        var atribuicaoPadrao = '© <a href="https://www.openstreetmap.org/copyright">' +
+            'OpenStreetMap</a> contributors';
+        var atribuicao = String(config.atribuicao || atribuicaoPadrao);
+        if (atribuicao.indexOf('contributors') === -1) {
+            atribuicao = atribuicaoPadrao;
+        }
+        if (atribuicao.indexOf('Open Charge Map') === -1) {
+            atribuicao += ' · Dados de carregadores: <a href="https://openchargemap.org/site/about">' +
+                'Open Charge Map</a>';
+        }
         L.tileLayer(config.url, {
-            attribution: config.atribuicao || '© OpenStreetMap',
+            attribution: atribuicao,
             maxZoom: config.maxZoom || 19
         }).addTo(mapa);
         L.control.zoom({ position: 'bottomright' }).addTo(mapa);
@@ -454,7 +639,12 @@
         var foco = window.ETRIP_FOCO;
         if (foco && pontoAtendido(foco.lat, foco.lon)) {
             mapa.setView([foco.lat, foco.lon], 16);
-            colocar('posto', foco.lat, foco.lon, '⚡');
+            var marcadorFoco = colocar('posto', foco.lat, foco.lon, '⚡');
+            if (marcadorFoco) {
+                marcadorFoco.bindPopup('<div class="popup-posto">' +
+                    '<strong class="popup-posto__titulo">Carregador no mapa</strong>' +
+                    linhaPopup('Origem do dado', 'Open Charge Map') + '</div>');
+            }
         }
 
         var botaoLocalizacao = document.getElementById('btn-localizacao');
@@ -489,19 +679,42 @@
         agendarRegiao();
     });
 
+    function destacarParada(ordem) {
+        var chave = String(ordem);
+        var marcador = marcadoresParadas[chave] || marcadoresParadas[Number(chave)];
+        if (!marcador || !mapa) {
+            return false;
+        }
+        if (paradaDestacada && paradaDestacada._icon) {
+            paradaDestacada._icon.classList.remove('marcador-mapa--ativo');
+        }
+        paradaDestacada = marcador;
+        if (marcador._icon) {
+            marcador._icon.classList.add('marcador-mapa--ativo');
+        }
+        marcador.once('popupclose', function () {
+            if (marcador._icon) {
+                marcador._icon.classList.remove('marcador-mapa--ativo');
+            }
+            if (paradaDestacada === marcador) {
+                paradaDestacada = null;
+            }
+        });
+        mapa.setView(marcador.getLatLng(), mapa.getZoom(), {
+            paddingBottomRight: [0, paddingInferior],
+            animate: true
+        });
+        marcador.openPopup();
+        return true;
+    }
+
     ETRIP.mapa = {
         desenharRota: desenharViagem,
         desenharViagem: desenharViagem,
         limpar: limpar,
         colocar: colocar,
         geolocalizar: geolocalizar,
-        destacarParada: function (ordem) {
-            var marcador = marcadoresParadas[ordem];
-            if (marcador && mapa) {
-                mapa.setView(marcador.getLatLng(), 15);
-                marcador.openPopup();
-            }
-        },
+        destacarParada: destacarParada,
         recarregarRegiao: function () {
             if (!mapa || estado.viagemAtiva) {
                 return;
@@ -511,6 +724,8 @@
             regiao.chave = '';
             carregarRegiao(centro.lat, centro.lng, (seletor && seletor.value) || 25);
         },
+        definirPaddingInferior: definirPaddingInferior,
+        aoPainelSoltar: aoPainelSoltar,
         centro: function () {
             return mapa ? mapa.getCenter() : null;
         }

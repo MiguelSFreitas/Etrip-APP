@@ -17,6 +17,7 @@ function etripVersaoAsset(string $caminho): string
 
 require_once ETRIP_RAIZ . '/src/auth.php';
 require_once ETRIP_RAIZ . '/src/Infra/Query.php';
+require_once ETRIP_RAIZ . '/src/Infra/Csrf.php';
 
 // Modelos legados: ainda usados pelo Resultado.php e por algumas telas.
 require_once ETRIP_RAIZ . '/App/data/CarroModel.php';
@@ -27,6 +28,7 @@ require_once ETRIP_RAIZ . '/App/data/ConfigModel.php';
 // Modelos e serviços da interface mobile-first.
 require_once ETRIP_RAIZ . '/src/Modelos/CarroModel.php';
 require_once ETRIP_RAIZ . '/src/Modelos/HistoricoModel.php';
+require_once ETRIP_RAIZ . '/backend/servicos/ParadasConfig.php';
 require_once ETRIP_RAIZ . '/src/Servicos/CalculoServico.php';
 require_once ETRIP_RAIZ . '/src/Servicos/CidadeServico.php';
 
@@ -39,6 +41,7 @@ require_once ETRIP_RAIZ . '/backend/servicos/CoordenadaServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/FallbackLocalServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/CompatibilidadeServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/RotaGeometriaServico.php';
+require_once ETRIP_RAIZ . '/backend/servicos/GeometriaRotasServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/RespostaServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/GeocodingServico.php';
 require_once ETRIP_RAIZ . '/backend/servicos/RotaServico.php';

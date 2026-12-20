@@ -10,6 +10,12 @@
         desconhecido: 'Status não informado',
         fora_de_servico: 'Fora de serviço'
     };
+    var CLASSIFICACAO_TEXTO = {
+        seguro: 'Viagem segura',
+        com_atencao: 'Viagem com atenção',
+        inviavel_com_seguranca: 'Inviável com segurança'
+    };
+    var DIAS_DESATUALIZADO = 365;
 
     function escapar(texto) {
         var div = document.createElement('div');
@@ -26,9 +32,48 @@
     }
 
     function potenciaTexto(valor) {
-        return !isFinite(Number(valor)) || Number(valor) <= 0
+        var kw = Number(valor);
+        return !isFinite(kw) || kw <= 0
             ? 'Potência não informada'
-            : numero(valor, 1).replace(',0', '') + ' kW';
+            : numero(kw, 1).replace(',0', '') + ' kW';
+    }
+
+    function bateriaTexto(valor) {
+        return isFinite(Number(valor)) ? numero(valor, 0) + '%' : 'Não informada';
+    }
+
+    function kmTexto(valor) {
+        return isFinite(Number(valor)) ? numero(valor, 1) + ' km' : 'Não informado';
+    }
+
+    function textoOu(valor, alternativo) {
+        return valor === null || valor === undefined || String(valor).trim() === ''
+            ? alternativo : String(valor);
+    }
+
+    function atualizadoTexto(valor) {
+        if (!valor) {
+            return 'Atualização não informada';
+        }
+        var data = new Date(String(valor));
+        if (isNaN(data.getTime())) {
+            return 'Atualizado em ' + String(valor);
+        }
+        return 'Atualizado em ' + data.toLocaleString('pt-BR', {
+            day: '2-digit', month: '2-digit', year: 'numeric',
+            hour: '2-digit', minute: '2-digit'
+        });
+    }
+
+    function dadosDesatualizados(valor) {
+        if (!valor) {
+            return false;
+        }
+        var data = new Date(String(valor));
+        if (isNaN(data.getTime())) {
+            return false;
+        }
+        return (Date.now() - data.getTime()) / 86400000 > DIAS_DESATUALIZADO;
     }
 
     function dado(rotulo, valor) {
@@ -59,32 +104,89 @@
         if (!avisos.length && dados.aviso) {
             avisos.push(dados.aviso);
         }
+        var paradas = dados.paradas || [];
+        var semReserva = paradas.filter(function (parada) {
+            return parada.sem_backup_seguro ||
+                (parada.backup == null && parada.posto && parada.posto.status !== 'operacional');
+        });
+        var desatualizados = paradas.filter(function (parada) {
+            return parada.posto && dadosDesatualizados(parada.posto.atualizado_em);
+        });
+        var desconhecidos = paradas.filter(function (parada) {
+            var status = parada.posto ? parada.posto.status : '';
+            return !status || status === 'desconhecido' || status === 'unknown';
+        });
+
         if (dados.fonte === 'local' && !avisos.some(function (a) {
-            return String(a).indexOf('Dados locais') === 0;
+            return /local|fallback|aproximad/i.test(String(a));
         })) {
-            avisos.push('Dados locais aproximados: confirme o carregador antes de viajar.');
+            avisos.push('Fallback local ativo: os dados podem estar desatualizados. Confirme os carregadores antes de viajar.');
         }
-        if (!avisos.length) {
+        if (semReserva.length && !avisos.some(function (a) {
+            return /reserva|backup|alternativ/i.test(String(a));
+        })) {
+            avisos.push('Sem posto reserva seguro em ' + semReserva.length +
+                (semReserva.length === 1 ? ' parada.' : ' paradas.'));
+        }
+        if (desatualizados.length && !avisos.some(function (a) {
+            return /desatualiz|atualiza/i.test(String(a));
+        })) {
+            avisos.push('Dados desatualizados em ' + desatualizados.length +
+                (desatualizados.length === 1 ? ' carregador.' : ' carregadores.'));
+        }
+        if (desconhecidos.length && !avisos.some(function (a) {
+            return /status|situação|operacional/i.test(String(a));
+        })) {
+            avisos.push('Status desconhecido em ' + desconhecidos.length +
+                (desconhecidos.length === 1 ? ' carregador.' : ' carregadores.'));
+        }
+        if (avisos.length && !avisos.some(function (a) {
+            return /estimativa|estimad/i.test(String(a));
+        })) {
+            avisos.push('Horários, consumo e bateria são estimativas: confira as condições reais da viagem.');
+        }
+
+        var vistos = {};
+        var unicos = avisos.filter(function (aviso) {
+            var texto = textoOu(aviso, '').trim();
+            if (!texto || vistos[texto]) {
+                return false;
+            }
+            vistos[texto] = true;
+            return true;
+        });
+        if (!unicos.length) {
             return '';
         }
-        return '<ul class="resultado-avisos">' + avisos.map(function (aviso) {
-            return '<li>' + escapar(aviso) + '</li>';
-        }).join('') + '</ul>';
+        return '<section class="resultado-avisos-bloco">' +
+            '<h3 class="linha-tempo__titulo">Avisos importantes</h3>' +
+            '<ul class="resultado-avisos">' + unicos.map(function (aviso) {
+                return '<li>' + escapar(textoOu(aviso, '')) + '</li>';
+            }).join('') + '</ul></section>';
     }
 
     function enderecoPosto(posto) {
         return [posto.endereco, posto.cidade, posto.uf].filter(Boolean).join(' · ');
     }
 
-    function linkMapa(lat, lon) {
-        return 'https://www.openstreetmap.org/?mlat=' + encodeURIComponent(lat) +
-            '&mlon=' + encodeURIComponent(lon) + '#map=16/' +
-            encodeURIComponent(lat) + '/' + encodeURIComponent(lon);
+    function classificacao(dados) {
+        var valor = String(dados.classificacao_seguranca || dados.situacao_paradas || dados.situacao || '');
+        if (valor === 'seguro' && dados.fonte === 'local') {
+            valor = 'com_atencao';
+        }
+        var classe = CLASSIFICACAO_TEXTO[valor] ? valor : 'com_atencao';
+        var descricao = {
+            seguro: 'Rota planejada com reserva suficiente em todos os trechos.',
+            com_atencao: 'A viagem é possível, mas exige atenção aos avisos abaixo.',
+            inviavel_com_seguranca: 'Não encontramos um plano que garanta a reserva mínima com segurança.'
+        }[classe];
+        return { classe: classe, titulo: CLASSIFICACAO_TEXTO[classe], descricao: descricao };
     }
 
     function cabecalhoEstado(dados) {
         var paradas = dados.paradas || [];
         var situacao = String(dados.situacao_paradas || '');
+        var selo = classificacao(dados);
         var titulo;
         var descricao;
         var classe = '';
@@ -92,14 +194,16 @@
         if (situacao === 'inviavel_com_seguranca') {
             classe = ' resultado-card--erro';
             titulo = 'Inviável com segurança';
-            descricao = 'Não encontramos um carregador compatível e operacional que garanta a chegada com a reserva mínima. Não recomendamos seguir esta viagem com a bateria atual.';
+            descricao = selo.descricao;
         } else if (situacao === 'exige_planejamento_especial') {
             classe = ' resultado-card--alerta';
             titulo = 'Planejamento especial necessário';
             descricao = 'Esta viagem exigiria muitas paradas. Revise o veículo, a bateria de saída ou o destino.';
         } else if (paradas.length) {
             titulo = 'Viagem com ' + paradas.length + (paradas.length === 1 ? ' parada' : ' paradas');
-            descricao = 'Rota calculada com recargas suficientes para manter a reserva mínima em cada trecho.';
+            descricao = selo.classe === 'seguro'
+                ? 'Recargas suficientes para manter a reserva mínima em cada trecho.'
+                : selo.descricao;
         } else if (dados.situacao === 'chega_sem_reserva') {
             classe = ' resultado-card--alerta';
             titulo = 'Você chega, mas abaixo da reserva';
@@ -109,46 +213,87 @@
             descricao = 'Você chega com a reserva de bateria definida, sem precisar parar.';
         }
 
-        if (dados.fonte === 'local' && classe === '') {
+        if (selo.classe === 'com_atencao' && classe === '') {
             classe = ' resultado-card--alerta';
         }
-        return { titulo: titulo, descricao: descricao, classe: classe };
+        if (selo.classe === 'inviavel_com_seguranca') {
+            classe = ' resultado-card--erro';
+        }
+        return { titulo: titulo, descricao: descricao, classe: classe, selo: selo };
+    }
+
+    function seloHtml(selo) {
+        var icone = { seguro: '✓', com_atencao: '!', inviavel_com_seguranca: '×' }[selo.classe];
+        return '<div class="selo-seguranca selo-seguranca--' + escapar(selo.classe) + '" role="status">' +
+            '<span class="selo-seguranca__icone" aria-hidden="true">' + escapar(icone) + '</span>' +
+            '<span class="selo-seguranca__texto"><strong>' + escapar(selo.titulo) + '</strong>' +
+            '<small>' + escapar(selo.descricao) + '</small></span></div>';
+    }
+
+    function conectoresTexto(posto) {
+        var lista = (posto.conectores || []).map(function (conector) {
+            var tipo = textoOu(conector.tipo, '');
+            var potencia = Number(conector.potencia_kw);
+            if (tipo && isFinite(potencia) && potencia > 0) {
+                return tipo + ' (' + potenciaTexto(potencia) + ')';
+            }
+            return tipo;
+        }).filter(Boolean).filter(function (valor, indice, array) {
+            return array.indexOf(valor) === indice;
+        });
+        return lista.length ? lista.join(', ') : 'Conectores não informados';
     }
 
     function cartaoParada(parada) {
         var posto = parada.posto || {};
         var endereco = enderecoPosto(posto);
         var backup = parada.backup || null;
+        var status = textoOu(posto.status, 'desconhecido');
         var minutos = parada.minutos_carga === null || parada.minutos_carga === undefined
             ? 'Tempo indisponível'
             : numero(parada.minutos_carga, 0) + ' min';
+        var potenciaEfetiva = parada.potencia_efetiva_kw;
+        if (potenciaEfetiva === null || potenciaEfetiva === undefined) {
+            potenciaEfetiva = posto.potencia_max_kw;
+        }
         var html = '<article class="parada-cartao">' +
             '<div class="parada-cartao__cabecalho">' +
-            '<span class="parada-cartao__numero">' + escapar(parada.ordem) + '</span>' +
-            '<div><strong>' + escapar(posto.nome) + '</strong>' +
-            '<span class="parada-status parada-status--' + escapar(posto.status || 'desconhecido') + '">' +
-            escapar(SITUACAO_TEXTO[posto.status] || 'Status não informado') + '</span></div>' +
+            '<span class="parada-cartao__numero" aria-label="Parada ' + escapar(parada.ordem) + '">' +
+            escapar(parada.ordem) + '</span>' +
+            '<div><strong>' + escapar(textoOu(posto.nome, 'Carregador')) + '</strong>' +
+            '<span class="parada-status parada-status--' + escapar(status) + '">' +
+            escapar(SITUACAO_TEXTO[status] || 'Status não informado') + '</span></div>' +
             '</div>' +
+            (endereco ? '<p class="parada-cartao__linha">' + escapar(endereco) + '</p>' : '') +
             '<div class="parada-cartao__dados">' +
-            dado('Km acumulado', numero(parada.km_acumulado, 1) + ' km') +
-            dado('Bateria ao chegar', numero(parada.bateria_chegada, 0) + '%') +
-            dado('Bateria ao sair', numero(parada.bateria_saida, 0) + '%') +
-            dado('Recarga', minutos) +
-            dado('Potência', potenciaTexto(parada.potencia_efetiva_kw)) +
-            dado('Desvio', numero(parada.desvio_km, 1) + ' km') +
-            '</div>';
-        if (endereco) {
-            html += '<p class="parada-cartao__linha">' + escapar(endereco) + '</p>';
-        }
+            dado('Bateria ao chegar', bateriaTexto(parada.bateria_chegada)) +
+            dado('Bateria ao sair', bateriaTexto(parada.bateria_saida)) +
+            dado('Tempo de carga', minutos) +
+            dado('Potência', potenciaTexto(potenciaEfetiva)) +
+            dado('Km acumulado', kmTexto(parada.km_acumulado)) +
+            dado('Desvio', kmTexto(parada.desvio_km)) +
+            '</div>' +
+            '<p class="parada-cartao__linha"><span class="parada-cartao__rotulo">Conectores:</span> ' +
+            escapar(conectoresTexto(posto)) + '</p>' +
+            '<p class="parada-cartao__linha"><span class="parada-cartao__rotulo">Atualização:</span> ' +
+            escapar(atualizadoTexto(posto.atualizado_em)) + '</p>' +
+            '<p class="parada-cartao__linha"><span class="parada-cartao__rotulo">Motivo:</span> ' +
+            escapar(textoOu(parada.motivo, 'Parada necessária para manter a reserva mínima.')) + '</p>';
         if (backup) {
-            html += '<p class="parada-cartao__linha">Backup: ' +
-                escapar([backup.nome, backup.cidade, backup.uf].filter(Boolean).join(' · ')) + '</p>';
+            html += '<p class="parada-cartao__linha parada-cartao__backup">' +
+                '<span class="parada-cartao__rotulo">Posto reserva:</span> ' +
+                escapar(textoOu(backup.nome, 'Carregador alternativo')) +
+                (backup.endereco ? ' · ' + escapar(backup.endereco) : '') +
+                (backup.distancia_km !== undefined && isFinite(Number(backup.distancia_km))
+                    ? ' · ' + numero(backup.distancia_km, 1) + ' km' : '') +
+                '</p>';
+        } else if (parada.sem_backup_seguro) {
+            html += '<p class="parada-cartao__linha parada-cartao__sem-reserva">' +
+                'Sem posto reserva seguro nas proximidades.</p>';
         }
         html += '<div class="parada-cartao__acoes">' +
             '<button type="button" class="botao botao--secundario botao--pequeno" data-parada="' +
             escapar(parada.ordem) + '">Ver no mapa</button>' +
-            '<a class="botao botao--secundario botao--pequeno" target="_blank" rel="noopener noreferrer" href="' +
-            escapar(linkMapa(posto.lat, posto.lon)) + '">Abrir no mapa</a>' +
             (endereco ? '<button type="button" class="botao botao--secundario botao--pequeno" data-copiar="' +
                 escapar(endereco) + '">Copiar endereço</button>' : '') +
             '</div></article>';
@@ -159,22 +304,35 @@
         var paradas = dados.paradas || [];
         var origem = dados.origem || {};
         var destino = dados.destino || {};
-        var html = '<section class="linha-tempo-bloco">' +
+        var saida = dados.percentual_saida;
+        if (saida === null || saida === undefined) {
+            saida = (dados.bateria || {}).saida_percentual;
+        }
+        var html = '<section class="linha-tempo-bloco" aria-label="Linha do tempo da viagem">' +
             '<h3 class="linha-tempo__titulo">Sua viagem, passo a passo</h3>' +
             '<ol class="linha-tempo">';
         html += '<li class="linha-tempo__item">' +
             '<span class="linha-tempo__ponto linha-tempo__ponto--inicio">A</span>' +
-            '<div class="linha-tempo__conteudo"><strong>Origem · ' + escapar(origem.nome) + '</strong>' +
-            '<span>0 km · sai com ' + numero(dados.percentual_saida, 0) + '%</span></div></li>';
+            '<div class="linha-tempo__conteudo"><strong>Origem · ' +
+            escapar(textoOu(origem.nome, 'Origem')) + '</strong>' +
+            '<span>Bateria atual: ' + bateriaTexto(saida) + '</span>' +
+            '<span>0 km · sai com ' + bateriaTexto(saida) + '</span></div></li>';
 
         paradas.forEach(function (parada) {
             var posto = parada.posto || {};
+            var cidade = [posto.cidade, posto.uf].filter(Boolean).join(' · ');
+            var minutos = parada.minutos_carga === null || parada.minutos_carga === undefined
+                ? 'Tempo indisponível' : numero(parada.minutos_carga, 0) + ' min';
             html += '<li class="linha-tempo__item">' +
                 '<span class="linha-tempo__ponto">' + escapar(parada.ordem) + '</span>' +
-                '<div class="linha-tempo__conteudo"><strong>' + escapar(posto.nome) + '</strong>' +
-                '<span>' + numero(parada.km_acumulado, 1) + ' km · ' +
-                numero(parada.bateria_chegada, 0) + '% → ' + numero(parada.bateria_saida, 0) + '% · ' +
-                (parada.minutos_carga == null ? 'recarga s/ tempo' : numero(parada.minutos_carga, 0) + ' min') +
+                '<div class="linha-tempo__conteudo"><strong>' +
+                escapar(textoOu(posto.nome, 'Carregador')) +
+                (cidade ? ' · ' + escapar(cidade) : '') + '</strong>' +
+                '<span>' + kmTexto(parada.km_acumulado) + ' · bateria: ' +
+                bateriaTexto(parada.bateria_chegada) + ' ao chegar → ' +
+                bateriaTexto(parada.bateria_saida) + ' ao sair</span>' +
+                '<span>Carga: ' + escapar(minutos) + ' · ' +
+                escapar(textoOu(parada.motivo, 'Parada necessária para manter a reserva mínima.')) +
                 '</span></div></li>';
         });
 
@@ -184,9 +342,10 @@
         }
         html += '<li class="linha-tempo__item">' +
             '<span class="linha-tempo__ponto linha-tempo__ponto--fim">B</span>' +
-            '<div class="linha-tempo__conteudo"><strong>Destino · ' + escapar(destino.nome) + '</strong>' +
-            '<span>' + numero(dados.distancia_km, 1) + ' km · chega com ' +
-            numero(bateriaFinal, 0) + '%</span></div></li>';
+            '<div class="linha-tempo__conteudo"><strong>Destino · ' +
+            escapar(textoOu(destino.nome, 'Destino')) + '</strong>' +
+            '<span>' + numero(dados.distancia_km, 1) + ' km · bateria estimada na chegada: ' +
+            bateriaTexto(bateriaFinal) + '</span></div></li>';
         html += '</ol></section>';
         return html;
     }
@@ -203,33 +362,29 @@
         var estado = cabecalhoEstado(dados);
         var paradas = dados.paradas || [];
         var html = '<article class="resultado-card' + estado.classe + '">';
+        html += seloHtml(estado.selo);
         html += '<h2 class="resultado-titulo">' + escapar(dados.titulo || estado.titulo) + '</h2>';
         if (estado.classe !== '' && estado.titulo !== dados.titulo) {
             html += '<h3 class="resultado-subtitulo">' + escapar(estado.titulo) + '</h3>';
         }
         html += '<p class="cartao__texto">' + escapar(estado.descricao || dados.descricao) + '</p>';
 
-        if (dados.fonte === 'local') {
-            html += '<p class="resultado-aviso">Estamos usando dados locais porque o serviço online não respondeu. Confirme os carregadores antes de viajar.</p>';
-        }
-
-        html += '<div class="resultado-dados">';
-        html += dado('Origem', (dados.origem || {}).nome);
-        html += dado('Destino', (dados.destino || {}).nome);
-        html += dado('Distância', numero(dados.distancia_km, 1) + ' km');
-        html += dado('Tempo de rodagem', numero(dados.duracao_min, 0) + ' min');
-        html += dado('Tempo de recarga', numero(dados.tempo_carga_min, 0) + ' min');
-        html += dado('Tempo total', numero(dados.tempo_total_min, 0) + ' min');
-        html += dado('Custo estimado', 'R$ ' + numero(dados.custo_estimado, 2));
-        html += dado('Reserva efetiva', numero(dados.reserva_percentual_efetiva, 0) + '%');
-        html += dado('Informação', FONTE_TEXTO[dados.fonte] || 'Dados locais (aproximados)');
-        html += '</div>';
+        html += '<div class="resultado-dados resultado-dados--resumo">' +
+            dado('Tempo total', numero(dados.tempo_total_min, 0) + ' min') +
+            dado('Distância', numero(dados.distancia_km, 1) + ' km') +
+            dado('Custo estimado', 'R$ ' + numero(dados.custo_estimado, 2)) +
+            dado('Reserva efetiva', numero(dados.reserva_percentual_efetiva, 0) + '%') +
+            dado('Rodagem', numero(dados.duracao_min, 0) + ' min') +
+            dado('Recarga', numero(dados.tempo_carga_min, 0) + ' min') +
+            dado('Informação', FONTE_TEXTO[dados.fonte] || 'Dados locais (aproximados)') +
+            '</div>';
 
         html += listaAvisos(dados);
         html += linhaTempo(dados);
 
         if (paradas.length) {
-            html += '<section class="paradas-lista"><h3 class="linha-tempo__titulo">Carregadores no caminho</h3>' +
+            html += '<section class="paradas-lista" aria-label="Detalhes das paradas">' +
+                '<h3 class="linha-tempo__titulo">Detalhes das paradas</h3>' +
                 paradas.map(cartaoParada).join('') + '</section>';
         } else if (estado.classe.indexOf('erro') !== -1) {
             html += '<p class="estado-vazio">Sem carregadores seguros para este trecho. Reduza a distância, aumente a bateria de saída ou escolha outro veículo.</p>';
@@ -241,11 +396,14 @@
         area.querySelectorAll('[data-parada]').forEach(function (botao) {
             botao.addEventListener('click', function () {
                 if (ETRIP.mapa && ETRIP.mapa.destacarParada) {
-                    ETRIP.mapa.destacarParada(Number(botao.getAttribute('data-parada')));
+                    ETRIP.mapa.destacarParada(textoOu(botao.getAttribute('data-parada'), '1'));
                 }
             });
         });
 
+        if (ETRIP.sheet && typeof ETRIP.sheet.mostrarResultado === 'function') {
+            ETRIP.sheet.mostrarResultado();
+        }
         if (ETRIP.mapa && !dados.erro) {
             ETRIP.mapa.desenharViagem(dados);
         }

@@ -10,8 +10,8 @@
  * em funções separadas — nunca alterando calcular().
  */
 
-/** Piso absoluto de bateria. Declarado AQUI e em nenhum outro lugar. */
-const RESERVA_MINIMA_PERCENTUAL = 10;
+/** Piso absoluto e demais limites do motor: único lugar → ParadasConfig.php. */
+require_once __DIR__ . '/../../backend/servicos/ParadasConfig.php';
 
 /** Tarifa única do cálculo. Declarada AQUI e em nenhum outro lugar. */
 const ETRIP_TARIFA_KWH = 0.75;

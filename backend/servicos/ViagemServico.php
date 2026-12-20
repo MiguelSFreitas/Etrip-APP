@@ -121,8 +121,11 @@ function etripViagemCalcular(array $entrada): array
         $avisos[] = (string) $rota['aviso'];
     }
 
+    // Se o chamador já forneceu a lista (mesmo vazia), o motor de paradas
+    // decidiu: não fazemos uma segunda varredura de carregadores.
+    $postosFornecidos = array_key_exists('postos', $entrada);
     $postos = (array) ($entrada['postos'] ?? []);
-    if (!$postos && $situacao !== 'ok') {
+    if (!$postosFornecidos && $situacao !== 'ok') {
         $alvo = $situacao === 'precisa_parar'
             ? etripPontoNaRota($geometria, min($alcanceReal * 0.9, $distancia))
             : [(float) ($destino['lat'] ?? 0), (float) ($destino['lon'] ?? 0)];
@@ -230,6 +233,8 @@ function etripViagemCalcular(array $entrada): array
             fn($a) => is_string($a) && $a !== ''
         ))),
         'bateria' => [
+            'saida_percentual' => $saida,
+            'chegada_desejada_percentual' => $chegada,
             'disponivel_kwh' => round($disponivel, 2),
             'reserva_kwh' => round($reserva, 2),
             'utilizavel_kwh' => round($utilizavel, 2),

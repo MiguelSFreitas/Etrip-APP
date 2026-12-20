@@ -10,6 +10,9 @@
  * Toda conversão passa por aqui. Nenhum serviço deve trocar a ordem diretamente.
  */
 
+/** Raio da Terra e limites do motor: único lugar → ParadasConfig.php. */
+require_once __DIR__ . '/ParadasConfig.php';
+
 /** Lat/lon separados -> par ORS [lon, lat]. */
 function etripParaOrs(float $lat, float $lon): array {
     return [$lon, $lat];
@@ -37,7 +40,7 @@ function etripDeOrsLinha(array $coordenadas): array {
 
 /** Distância em linha reta (haversine) em km entre dois pontos lat/lon. */
 function etripDistanciaKm(float $lat1, float $lon1, float $lat2, float $lon2): float {
-    $raio = 6371.0;
+    $raio = RAIO_TERRA_KM;
     $dLat = deg2rad($lat2 - $lat1);
     $dLon = deg2rad($lon2 - $lon1);
     $a = sin($dLat / 2) ** 2

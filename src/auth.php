@@ -97,3 +97,23 @@ function souPremium() {
 function destinoAposLogin() {
     return temCarroSelecionado() ? 'index.php' : 'marcas.php';
 }
+
+/**
+ * Decide a página da raiz sem redirecionar (evita laços).
+ *
+ * Ordem:
+ * - logado com carro na sessão → index.php
+ * - logado sem carro na sessão → marcas.php
+ * - visitante com carro na sessão → index.php
+ * - visitante sem carro na sessão → login.php
+ *
+ * Retorna só o nome do arquivo em public/, para ser reaproveitado por router.php
+ * e por um front controller de Apache/Nginx.
+ */
+function paginaInicial() {
+    iniciarSessao();
+    if (usuarioLogado()) {
+        return temCarroSelecionado() ? 'index.php' : 'marcas.php';
+    }
+    return temCarroSelecionado() ? 'index.php' : 'login.php';
+}

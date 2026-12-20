@@ -15,13 +15,13 @@ Projeto desenvolvido para a feira de tecnologia da escola — Ensino Médio Téc
 **Fluxo:** `login.php` → `marcas.php` → `modelos.php` → `index.php`. O login é **opcional**: o botão "Continuar sem login" entra como visitante sem exigir e-mail/senha. Histórico exige conta e redireciona para o login. No menu, "Início" leva ao planejador sem passar pela escolha de carro e "Histórico" só aparece para usuários logados. O carro escolhido fica salvo em `usuarios.carro_id` e é restaurado a cada login.
 
 **Telas e componentes**
-- `index.php`: mapa Leaflet real com bottom sheet de 3 alturas (recolhido, médio, expandido); no desktop o painel vira coluna lateral de ~400px e o mapa ocupa o restante. Origem e destino são digitados livremente no Brasil, com autocomplete e "Minha localização". O mapa mostra o traçado, marcadores A/B, paradas numeradas, carregadores ⚡ da região (debounce de 600 ms), atribuição dos tiles e, na folha de ajustes, a opção para mostrar ou ocultar carregadores.
+- `index.php`: mapa Leaflet real com bottom sheet de altura livre (mínimo ~130 px, máximo ~88% de `100dvh`, abertura inicial ~45%, persistência e ímã); no desktop (≥900 px) o painel vira coluna lateral fixa e o mapa ocupa o restante. Origem e destino são digitados livremente no Brasil, com autocomplete e "Minha localização". O mapa mostra o traçado, marcadores A/B distintos, paradas numeradas com alvo ≥44 px, posto reserva menor/tracejado, carregadores ⚡ da região (debounce de 600 ms), atribuição OSM/OCM e, na folha de ajustes, "Mostrar carregadores na rota".
 - `assets/css/`: `tema.css` (paleta clara/escura), `base.css`, `login.css`, `marcas.css`, `modelos.css`, `mapa.css`. `style.css` permanece como fallback da versão antiga.
 - `assets/js/`: `tema.js`, `menu.js`, `bottomsheet.js`, `carrossel.js`, `mapa.js`, `postos.js`, `calculo.js` — JavaScript puro. Leaflet está em `assets/vendor/leaflet/` (arquivos locais, sem CDN em runtime).
 - Tema com 3 opções (`auto`, `claro`, `escuro`) via `data-tema` no `<html>`, aplicado antes do CSS para evitar flash. Preferência em `localStorage` (`etrip-tema`) e, quando logado, em `usuarios.tema`.
 - CSS e JS locais são versionados por `filemtime`, evitando que uma atualização de paradas apareça com cartões da versão antiga em cache.
 - Menu em folha com Ajustes, ETRIP+ (vitrine), seu carro, notificações, aparência, ajuda e saída. Todas as folhas fecham com X, Esc, clique fora ou toque na alça; sem `alert()`/`confirm()`.
-- `api/calcular.php`: recebe origem/destino em texto (ou coordenadas), calcula a rota uma única vez e devolve as 3 situações, as paradas, os tempos e os avisos em JSON. Reaproveita os postos consultados pelo planejador para não repetir chamadas à OCM; limita a 12 consultas de carregadores por cálculo. Visitantes calculam; só usuários logados salvam no histórico (respeitando o modo teste). Resposta traz `fonte` (`api`/`cache`/`local`), `avisos`, `paradas`, `tempo_carga_min`, `tempo_total_min`, `situacao_paradas` e aviso quando há fallback; sem rota, devolve mensagem legível e nenhuma distância inventada.
+- `api/calcular.php`: recebe origem/destino em texto (ou coordenadas), calcula a rota uma única vez e devolve situação, classificação (`seguro`/`com_atencao`/`inviavel_com_seguranca`), distância/tempos, geometria final, `trechos`, pontos completos (ordem, posto, km, bateria de chegada/saída, minutos, desvio, motivo, reserva, backup), `postos_consultados`, contagem de chamadas e avisos legíveis. Reaproveita os postos consultados pelo planejador para não repetir varreduras; limita a 20 consultas de carregadores por cálculo e a 1 chamada extra à ORS para conferir a rota com paradas (no máximo 2 iterações). Visitantes calculam; só usuários logados salvam no histórico (respeitando o modo teste). Sem rota/cache/local, devolve "Não foi possível planejar com segurança agora" e nenhuma distância inventada.
 - `api/geocoding.php`: autocomplete, busca e reverse (ORS/Pelias) para os campos de endereço.
 - `api/postos.php`: carregadores próximos (OCM com fallback local), usado pela página `postos.php`, pelo botão de raio e pela busca automática de postos da região quando não há rota.
 - `api/tema.php`: grava a aparência no perfil quando há login.
@@ -30,15 +30,17 @@ Projeto desenvolvido para a feira de tecnologia da escola — Ensino Médio Téc
 - `suporte.php`, `termos.php`, `privacidade.php`: páginas de ajuda. A privacidade cita localização como dado pessoal e a LGPD.
 - ETRIP+ mostra Rotas inteligentes, Estatísticas, Plano B e Status dos carregadores, com preços de R$ 5,90 no primeiro mês, R$ 11,90/mês depois e R$ 132,80/ano — tudo marcado como demonstração.
 
-**Banco (migrações aplicadas):** `SQL/migracao_v2.sql` cria `marcas`, vincula `carros.marca_id`, adiciona `conector`, `potencia_max_kw`, `carroceria`, `usuarios.tema/plano/plus_ate/carro_id` e coordenadas aproximadas em `historico_simulacoes`. `SQL/migracao_v3.sql` cria `cache_api` (TTL de 7 dias para geocoding, 24 h para rota e 6 h para postos), `limite_requisicoes` e a view `simulacoes`, que expõe `origem_nome`/`destino_nome` sem renomear a tabela física. Os campos antigos de texto permanecem para compatibilidade. Backups pré-migração ficam fora do repositório. Valores de `conector`, carroceria e coordenadas são revisáveis no admin.
+**Banco (migrações aplicadas):** `SQL/migracao_v2.sql` cria `marcas`, vincula `carros.marca_id`, adiciona `conector`, `potencia_max_kw`, `carroceria`, `usuarios.tema/plano/plus_ate/carro_id` e coordenadas aproximadas em `historico_simulacoes`. `SQL/migracao_v3.sql` cria `cache_api` (TTL de 7 dias para geocoding, 24 h para rota e 6 h para postos), `limite_requisicoes` e a view `simulacoes`, que expõe `origem_nome`/`destino_nome` sem renomear a tabela física. Os campos antigos de texto permanecem para compatibilidade. Backups pré-migração ficam fora do repositório. Valores de `conector`, carroceria e coordenadas são revisáveis no admin. **`SQL/migracao_v4.sql` (carros personalizados) está escrita, mas NÃO foi executada:** o SQL foi apresentado antes de qualquer alteração e só deve ser aplicado após backup recente.
 
-**Para rodar:** `php -S 127.0.0.1:8000 router.php`. O roteador mantém as URLs antigas na raiz, entrega as páginas de `public/` e bloqueia acesso HTTP direto a `src/`, `App/`, `public/`, `SQL/`, `backend/`, `config/`, `bootstrap.php` e `router.php`. `assets/`, `Resultado.php` e `api/` continuam acessíveis.
+**Para rodar:** `php -S 127.0.0.1:8000 router.php`. A raiz `/` e `/index.php` usam `paginaInicial()` (`src/auth.php`): logado com carro → `index.php`, logado sem carro → `marcas.php`, visitante com carro → `index.php`, visitante sem carro → `login.php`. A decisão é um `require` interno, sem `Location`, para evitar laços. Em Apache/Nginx, o `index.php` da raiz chama a mesma função. O roteador entrega `assets/` (incluindo imagens), `api/` sempre em JSON e `Resultado.php`; pastas internas e `404.php` só aparecem para URLs inexistentes.
 
 **Chaves (opcionais):** `config/chaves.php` está fora do Git e define `ORS_KEY`, `OCM_KEY` e, se um provedor de tiles próprio for usado, `TILES_URL`/`TILES_KEY`/`TILES_ATTRIBUTION`/`TILES_MAX_ZOOM`. Sem chaves, o sistema usa geocoding/fallback e dados locais das 7 cidades e avisa na tela. Nenhuma chave é escrita em logs, respostas JSON, HTML ou JavaScript — só a URL de tiles autorizada pode chegar ao navegador, e mesmo assim apenas quando configurada.
 
-**Limites e fallback:** cada endpoint aceita no máximo 20 requisições por minuto por sessão (`geocoding` usa 30). Cache é consultado antes da API; timeout de 4 s; na falha, o local é usado com `fonte=local` e aviso legível. Cada cálculo consulta no máximo 12 regiões de carregadores (cache de 6 h por região). Se a rota falhar e não houver uma das 7 cidades antigas, o cálculo devolve "Não foi possível calcular a rota agora. Tente novamente." Sem distância inventada.
+**Limites e fallback:** cada endpoint aceita no máximo 20 requisições por minuto por sessão (`geocoding` usa 30). Cache é consultado antes da API; timeout de 4 s; na falha, o local é usado com `fonte=local`, aviso legível e classificação no máximo "com atenção". Cada cálculo consulta no máximo 20 regiões de carregadores (cache de 6 h por região); o corredor eliminatório é 3 km preferido / 8 km máximo e a busca usa passos de 40 km com raio de 20 km para não deixar lacunas. Se a rota falhar e não houver uma das 7 cidades antigas, o cálculo devolve "Não foi possível planejar com segurança agora." Sem distância inventada.
 
-**Etapa 3 (concluída):** `Resultado.php` e `api/calcular.php` usam a mesma função de cálculo. `ParadasServico` percorre a geometria `[lat, lon]`, pede a classificação de cada trecho ao cálculo antigo e aplica por cima o piso de 10%, o teto de 80%, desvio, backup, recuo em passos de 10 km e limite de 15 paradas. Sem posto seguro a viagem aparece como "Inviável com segurança"; nunca é sugerida como segura. Cobrança e notificações push seguem fora do escopo, com texto honesto e sem promessa de data.
+**Etapa 3 (concluída):** `Resultado.php` e `api/calcular.php` usam a mesma função de cálculo. `ParadasServico` percorre a geometria `[lat, lon]`, pede a classificação de cada trecho ao cálculo antigo e aplica por cima o fator de segurança 1.15, o piso de 10%, o teto de 80%, desvio, posto reserva em cada parada, recuo em passos de 10 km e limite de 15 paradas. O plano é otimizado com passo de bateria de 5%, conferido pela rota real com as paradas e auditado de forma independente (bateria <10%, ordem/corredor, compatibilidade, status e somas divergentes rejeitam o plano). Sem posto seguro a viagem aparece como "Inviável com segurança"; nunca é sugerida como segura. Cobrança e notificações push seguem fora do escopo, com texto honesto e sem promessa de data.
+
+**Carros personalizados:** `marcas.php` tem a seção "Meu carro não está na lista" com formulário validado (bateria 10–250 kWh, autonomia 50–1000 km, potência 3–400 kW), CSRF, escape e prepared statements. Visitantes guardam o carro só na sessão e veem o aviso "Entre para guardar seu carro"; quem entra passa a salvar em `carros_personalizados`, visível apenas ao dono. O carro personalizado vira o carro selecionado e segue para o mapa. A imagem padrão é `/assets/img/carros/nonecar.png`. O SQL está em `SQL/migracao_v4.sql` e não foi executado automaticamente.
 
 ---
 
@@ -78,7 +80,7 @@ Cada trecho é decidido pela função antiga; o planejador só aplica regras nov
 
 **Resultado**
 
-A folha mostra resumo (distância, rodagem, recarga, total, custo, reserva efetiva e fonte), avisos, linha do tempo origem → paradas → destino e cartões com "Ver no mapa", "Abrir no mapa" e "Copiar endereço". Tudo é estimativa: clima, relevo, trânsito e carregadores podem alterar o resultado.
+A folha mostra resumo (distância, rodagem, recarga, total, custo, reserva efetiva e fonte), avisos, linha do tempo origem → paradas → destino e cartões com "Ver no mapa" (na própria tela ETRIP) e "Copiar endereço". Tudo é estimativa: clima, relevo, trânsito e carregadores podem alterar o resultado.
 
 ---
 
@@ -132,6 +134,7 @@ A Etapa A separa ponto de entrada, código e legado; a Etapa 2 acrescenta os ser
 ```
 etrip/
 │
+├── index.php               Front controller da raiz para Apache/Nginx (usa paginaInicial())
 ├── router.php              Roteador do php -S (mapeia URLs e bloqueia pastas internas)
 ├── bootstrap.php           Carrega dependências comuns e define ETRIP_RAIZ
 ├── Resultado.php           Página legada; delega ao CalculoServico
@@ -150,11 +153,13 @@ etrip/
 │   ├── servicos/           HttpServico, CacheServico, CoordenadaServico,
 │   │                       GeocodingServico, RotaServico, PostosServico,
 │   │                       ViagemServico, ParadasServico, CompatibilidadeServico,
-│   │                       RotaGeometriaServico, RespostaServico,
-│   │                       FallbackLocalServico, LimiteServico,
+│   │                       RotaGeometriaServico, GeometriaRotasServico,
+│   │                       ParadasConfig (únicas constantes do motor),
+│   │                       RespostaServico, FallbackLocalServico, LimiteServico,
 │   │                       ApiRespostaServico, TilesServico
 │   └── testes/             testar_servicos.php, testar_viagem.php,
 │                           testar_paridade.php, testar_paradas.php,
+│                           testar_geometria.php,
 │                           fixtures/calculo_antigo.php (CLI, sem rede)
 │
 ├── config/
@@ -222,7 +227,7 @@ etrip/
 - Imagem do carro na tela de resultado e no histórico
 - Tema claro/escuro/auto, com preferência salva no navegador e no perfil
 - Histórico de simulações: cada card mostra carro, rota, distância e data; **clicar em qualquer lugar do card reabre o resultado** (recalcula com os mesmos dados); botão separado de excluir
-- Cartões de parada com bateria, carga, potência, desvio, status, backup, "Abrir no mapa" e "Copiar endereço" (sem `alert()`/`confirm()`)
+- Cartões de parada com bateria, carga, potência, desvio, status, backup, "Ver no mapa" (na própria tela ETRIP) e "Copiar endereço" (sem `alert()`/`confirm()`)
 - Linha do tempo origem → paradas → destino com km, baterias, minutos e tempo total
 - Indicador de "Calculando..." e estados de erro, sem postos, inviável e fallback com texto próprio
 - Aviso permanente de que clima, relevo, trânsito e carregadores podem alterar a estimativa

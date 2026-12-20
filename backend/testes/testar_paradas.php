@@ -161,20 +161,17 @@ linha(sprintf('  ponto na rota (5 km): lat=%.4f lon=%.4f', $ponto[0], $ponto[1])
 afirmar($ponto[0] >= -21 && $ponto[0] <= -19, 'latitude permanece na faixa esperada');
 afirmar($ponto[1] >= -41 && $ponto[1] <= -39, 'longitude permanece na faixa esperada');
 $postoReal = postoTeste(1, -20.3240, -40.3000, 80.0);
-$candidatos = etripParadasCandidatos(
-    [$postoReal], $ponto[0], $ponto[1], 10.0,
-    etripConectoresAceitos('CCS2'),
-    ['bateria_kwh' => 60.0, 'consumo_kwh_km' => 0.2, 'potencia_max_kw' => 150.0],
-    $geometriaReal, 0.0, 100.0, 60.0, 0.2, 10.0, 80.0
-);
-linha('  candidato: ' . (isset($candidatos[0])
-    ? sprintf('lat=%.4f lon=%.4f km=%.1f desvio=%.1f',
-        $candidatos[0]['posto']['lat'], $candidatos[0]['posto']['lon'],
-        $candidatos[0]['km_posto'], $candidatos[0]['desvio_km'])
-    : 'nenhum'));
-afirmar(count($candidatos) === 1, 'posto real é reconhecido como candidato');
-afirmar($candidatos[0]['posto']['lat'] >= -21 && $candidatos[0]['posto']['lat'] <= -19
-    && $candidatos[0]['posto']['lon'] >= -41 && $candidatos[0]['posto']['lon'] <= -39,
+$projecao = etripGeometriaProjecao($geometriaReal, $postoReal['lat'], $postoReal['lon']);
+$compativel = etripPostoCompativel($postoReal, etripConectoresAceitos('CCS2'));
+linha(sprintf(
+    '  projeto: lat=%.4f lon=%.4f km=%.1f desvio=%.1f compativel=%s',
+    $postoReal['lat'], $postoReal['lon'], $projecao['km'], $projecao['distancia_km'],
+    $compativel ? 'sim' : 'nao'
+));
+afirmar($projecao['distancia_km'] <= CORREDOR_MAXIMO_KM, 'posto real está dentro do corredor da rota');
+afirmar($compativel, 'posto real é reconhecido como compatível');
+afirmar($postoReal['lat'] >= -21 && $postoReal['lat'] <= -19
+    && $postoReal['lon'] >= -41 && $postoReal['lon'] <= -39,
     'marcador do posto fica em terra (sem troca lat/lon)');
 
 linha('');

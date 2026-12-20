@@ -111,13 +111,15 @@ $cssPagina = ['mapa'];
         </header>
 
         <section class="bottomsheet" id="sheet-mapa" aria-label="Planejar viagem">
-            <button type="button" class="bottomsheet__alca" id="sheet-alca"
-                    aria-label="Alterar altura do painel" aria-expanded="false">
-                <span></span>
-            </button>
+            <div class="bottomsheet__cabecalho" id="sheet-cabecalho">
+                <button type="button" class="bottomsheet__alca" id="sheet-alca"
+                        role="slider" aria-label="Ajustar altura do painel"
+                        aria-valuemin="0" aria-valuemax="100" aria-valuenow="45"
+                        aria-orientation="vertical">
+                    <span></span>
+                </button>
 
-            <div class="bottomsheet__corpo">
-                <div class="busca-linha">
+                <div class="busca-linha" id="sheet-busca-linha">
                     <button type="button" class="busca-campo" id="busca-campo" data-abrir="busca-folha">
                         <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="busca-campo__icone">
                         <span class="busca-campo__texto" id="busca-campo-texto">
@@ -128,6 +130,9 @@ $cssPagina = ['mapa'];
                         <?php echo icone('ajustes'); ?>
                     </button>
                 </div>
+            </div>
+
+            <div class="bottomsheet__corpo" id="sheet-corpo">
 
                 <article class="cartao-carro">
                     <div class="cartao-carro__topo">
@@ -228,8 +233,8 @@ $cssPagina = ['mapa'];
                     <label class="ajuste-linha" for="btn-carregadores">
                         <input type="checkbox" id="btn-carregadores" checked>
                         <span class="ajuste-linha__texto">
-                            <span class="ajuste-linha__titulo">Mostrar carregadores no mapa</span>
-                            <span class="linha-lista__detalhe">Liga ou desliga os marcadores ⚡</span>
+                            <span class="ajuste-linha__titulo">Mostrar carregadores na rota</span>
+                            <span class="linha-lista__detalhe">Liga ou desliga os marcadores pequenos ⚡</span>
                         </span>
                     </label>
                 </div>
