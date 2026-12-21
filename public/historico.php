@@ -16,12 +16,19 @@ if (!usuarioLogado()) {
 $logado = true;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['excluir_id'])) {
-    etripExcluirHistorico($_POST['excluir_id'], idUsuarioLogado());
+    if (etripCsrfValidar($_POST['csrf_token'] ?? null)) {
+        etripExcluirHistorico($_POST['excluir_id'], idUsuarioLogado());
+    }
     header('Location: historico.php');
     exit;
 }
 
-$historico = $logado ? etripListarHistorico(idUsuarioLogado(), 20) : [];
+$premium = souPremium();
+$limiteHistorico = $premium ? 100 : ETRIP_LIMITE_HISTORICO_FREE;
+$totalHistorico = $logado ? etripContarHistorico(idUsuarioLogado()) : 0;
+$historico = $logado ? etripListarHistorico(idUsuarioLogado(), $limiteHistorico, $premium) : [];
+$ocultasHistorico = (!$premium && $totalHistorico > count($historico)) ? ($totalHistorico - count($historico)) : 0;
+$mostrarContadorHistorico = !$premium && $totalHistorico >= 8;
 
 $tituloPagina = 'Histórico — ETRIP';
 $cssPagina = [];
@@ -37,11 +44,30 @@ $cssPagina = [];
 
         <header class="cabecalho-app">
             <a href="index.php" aria-label="Ir para o início">
-                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+                <?php echo etripLogoMini('logo-app'); ?>
             </a>
             <h1 class="titulo">Suas viagens</h1>
             <p class="subtitulo">Toque em um card para reabrir a simulação.</p>
+            <?php if ($mostrarContadorHistorico): ?>
+                <p class="historico-contador" aria-live="polite">
+                    <?php echo (int) $totalHistorico; ?> de <?php echo (int) ETRIP_LIMITE_HISTORICO_FREE; ?> viagens
+                </p>
+            <?php endif; ?>
         </header>
+
+        <?php if ($ocultasHistorico > 0): ?>
+            <section class="cartao cartao--suave historico-aviso">
+                <p class="cartao__titulo">Histórico completo no ETRIP+</p>
+                <p class="cartao__texto">
+                    Mostrando as <?php echo (int) count($historico); ?> viagens mais recentes.
+                    Você tem mais <?php echo (int) $ocultasHistorico; ?> guardada<?php echo $ocultasHistorico === 1 ? '' : 's'; ?>.
+                    No plano gratuito, novas viagens substituem as mais antigas quando o limite é atingido.
+                </p>
+                <button type="button" class="botao botao--secundario botao--pequeno" data-abrir="plus-folha">
+                    Conhecer ETRIP+
+                </button>
+            </section>
+        <?php endif; ?>
 
         <?php if (!$historico): ?>
             <section class="cartao">
@@ -111,6 +137,7 @@ $cssPagina = [];
             <div class="folha__corpo">
                 <p class="cartao__texto">Essa simulação será removida do seu histórico. Essa ação não pode ser desfeita.</p>
                 <form method="post" action="historico.php" id="form-excluir">
+                    <?php echo etripCsrfCampo(); ?>
                     <input type="hidden" name="excluir_id" id="excluir-id" value="">
                     <button type="submit" class="botao botao--primario botao--perigo">Excluir</button>
                 </form>

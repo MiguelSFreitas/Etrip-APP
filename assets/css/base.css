@@ -137,7 +137,8 @@ button:disabled {
     padding-block: 12px 10px;
 }
 
-.logo-app {
+.logo-app,
+.logo-app.logo-mini {
     width: 64px;
     height: 64px;
     object-fit: contain;
@@ -145,6 +146,7 @@ button:disabled {
     background: var(--superficie);
     padding: 10px;
     box-shadow: var(--sombra);
+    display: inline-flex;
 }
 
 .logo-app--completa {
@@ -691,7 +693,8 @@ button:disabled {
     margin-bottom: 8px;
 }
 
-.logo-rodape {
+.logo-rodape,
+.logo-rodape.logo-mini {
     width: 28px;
     height: 28px;
     padding: 3px;
@@ -699,6 +702,7 @@ button:disabled {
     margin: 0 auto 8px;
     object-fit: contain;
     background: var(--superficie);
+    display: inline-flex;
 }
 
 .tabela-admin {
@@ -1080,4 +1084,180 @@ button:disabled {
 
 .animar-entrada {
     animation: entrar-cima .5s var(--curva) both;
+}
+
+/* ---------- ETRIP+ / histórico ---------- */
+.selo-breve {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 8px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .01em;
+    color: var(--texto-suave);
+    background: var(--superficie-2, rgba(128,128,128,.12));
+    border: 1px solid var(--borda, rgba(128,128,128,.2));
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+.plus-comparacao {
+    margin-top: 12px;
+    border: 1px solid var(--borda, rgba(128,128,128,.2));
+    border-radius: 14px;
+    overflow: hidden;
+    font-size: 13px;
+}
+
+.plus-comparacao__linha {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, .8fr) minmax(0, .8fr);
+    gap: 8px;
+    padding: 10px 12px;
+    align-items: center;
+    border-top: 1px solid var(--borda, rgba(128,128,128,.15));
+}
+
+.plus-comparacao__linha:first-child {
+    border-top: none;
+}
+
+.plus-comparacao__linha--cabeca {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .04em;
+    color: var(--texto-suave);
+    background: var(--superficie-2, rgba(128,128,128,.08));
+}
+
+.plus-comparacao__sim {
+    color: var(--sucesso, #2e9b5f);
+    font-weight: 600;
+}
+
+.plus-comparacao__nao {
+    color: var(--texto-suave);
+}
+
+.historico-contador {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--texto-suave);
+}
+
+.historico-aviso {
+    margin-bottom: 16px;
+}
+
+.historico-aviso .botao {
+    margin-top: 12px;
+}
+
+/* ---------- Postos: ações e avisos ---------- */
+.posto-acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    align-items: flex-start;
+}
+.posto-acao-principal {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.posto-menu {
+    position: relative;
+}
+.posto-menu__gatilho {
+    min-width: 44px;
+    min-height: 44px;
+    list-style: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    padding: 0 12px;
+}
+.posto-menu__gatilho::-webkit-details-marker { display: none; }
+.posto-menu__painel {
+    margin-top: 8px;
+    min-width: 220px;
+    padding: 6px;
+    border-radius: 12px;
+    background: var(--superficie);
+    border: 1px solid var(--borda, rgba(128,128,128,.2));
+    box-shadow: var(--sombra-forte, 0 8px 24px rgba(0,0,0,.12));
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.posto-menu__item {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: 14px;
+    color: var(--texto);
+    text-decoration: none;
+    background: transparent;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+}
+.posto-menu__item:hover,
+.posto-menu__item:focus-visible {
+    background: var(--superficie-2, rgba(128,128,128,.1));
+    outline: none;
+}
+.posto-aviso-status,
+.posto-aviso-bateria {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 1.45;
+}
+.posto-aviso-status {
+    color: var(--alerta, #b7791f);
+    font-weight: 600;
+}
+.posto-aviso-bateria {
+    color: var(--texto-secundario, var(--texto-suave));
+}
+
+/* ---------- Logo mini por tema ---------- */
+.logo-mini {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+.logo-mini__imagem {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.logo-mini__imagem--escuro {
+    display: none;
+}
+:root[data-tema="escuro"] .logo-mini__imagem--claro {
+    display: none;
+}
+:root[data-tema="escuro"] .logo-mini__imagem--escuro {
+    display: block;
+}
+@media (prefers-color-scheme: dark) {
+    :root[data-tema="auto"] .logo-mini__imagem--claro {
+        display: none;
+    }
+    :root[data-tema="auto"] .logo-mini__imagem--escuro {
+        display: block;
+    }
 }

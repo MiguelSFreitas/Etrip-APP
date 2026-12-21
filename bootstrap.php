@@ -52,4 +52,5 @@ require_once ETRIP_RAIZ . '/backend/servicos/TilesServico.php';
 
 // Helpers de visualização (funções apenas; HTML fica nos partials).
 require_once ETRIP_RAIZ . '/src/Views/icones.php';
+require_once ETRIP_RAIZ . '/src/Views/logo_mini.php';
 require_once ETRIP_RAIZ . '/src/Views/admin_comum.php';

@@ -5,6 +5,7 @@
  */
 
 require_once dirname(__DIR__) . '/bootstrap.php';
+require_once ETRIP_RAIZ . '/backend/servicos/GoogleMapsLinks.php';
 
 iniciarSessao();
 
@@ -82,7 +83,7 @@ $cssPagina = ['postos'];
 
         <header class="cabecalho-app">
             <a href="index.php" aria-label="Ir para o início">
-                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+                <?php echo etripLogoMini('logo-app'); ?>
             </a>
             <h1 class="titulo">Carregadores por perto</h1>
             <p class="subtitulo">
@@ -159,25 +160,55 @@ $cssPagina = ['postos'];
                         ($status === 'fora_de_servico' ? 'posto-status--erro' : 'posto-status--neutro');
                     $endereco = (string) ($posto['endereco'] ?? '');
                     $localidade = trim(((string) ($posto['cidade'] ?? '')) . ' · ' . ((string) ($posto['uf'] ?? '')), ' ·');
+                    $latP = $posto['lat'] ?? null;
+                    $lonP = $posto['lon'] ?? null;
+                    $coordsValidas = etripGoogleCoordValida($latP, $lonP);
+                    $linkMapa = $coordsValidas
+                        ? '/index.php?lat=' . rawurlencode((string) $latP) . '&lon=' . rawurlencode((string) $lonP)
+                        : '/index.php';
+                    $linkNavegar = $coordsValidas ? etripGoogleMapsLinkNavegar($latP, $lonP) : null;
+                    $distanciaPosto = isset($posto['distancia_km']) && is_numeric($posto['distancia_km']) ? (float) $posto['distancia_km'] : null;
+                    $distanciaLinhaReta = $distanciaPosto;
+                    if ($coordsValidas && function_exists('etripDistanciaKm')) {
+                        $distanciaLinhaReta = etripDistanciaKm($lat, $lon, (float) $latP, (float) $lonP);
+                    }
+                    $avisoBateria = '';
+                    // Aviso de alcance: usa a MESMA função de consumo existente (CalculoServico), sem fórmula nova.
+                    $carroSessao = (!empty($_SESSION['carro_id']) && function_exists('etripObterCarro')) ? etripObterCarro((int) $_SESSION['carro_id']) : null;
+                    $bateriaAtual = isset($_SESSION['bateria_atual']) && is_numeric($_SESSION['bateria_atual']) ? (float) $_SESSION['bateria_atual'] : null;
+                    if ($carroSessao && $bateriaAtual !== null && $distanciaLinhaReta !== null && $distanciaLinhaReta > 0 && class_exists('CalculoServico')) {
+                        $sim = CalculoServico::calcularComReservaMinima($carroSessao, $distanciaLinhaReta, $bateriaAtual, (float) RESERVA_MINIMA_PERCENTUAL);
+                        $chegadaEst = (float) ($sim['percentual_chegada'] ?? $bateriaAtual);
+                        if ($chegadaEst < (float) RESERVA_MINIMA_PERCENTUAL) {
+                            $avisoBateria = 'Pode não ser alcançável com a bateria atual (estimativa em linha reta).';
+                        }
+                    }
+                    $menuId = 'posto-menu-' . preg_replace('/[^a-zA-Z0-9_-]/', '', (string) ($posto['id'] ?? uniqid('', true)));
                     ?>
                     <article class="cartao posto-card">
                         <div class="posto-card__topo">
-                            <h2 class="posto-card__nome"><?php echo htmlspecialchars($posto['nome'], ENT_QUOTES, 'UTF-8'); ?></h2>
+                            <h2 class="posto-card__nome"><?php echo htmlspecialchars((string) ($posto['nome'] ?? 'Ponto de recarga'), ENT_QUOTES, 'UTF-8'); ?></h2>
                             <span class="posto-status <?php echo $classeStatus; ?>">
                                 <?php echo htmlspecialchars(postoStatusTexto($status), ENT_QUOTES, 'UTF-8'); ?>
                             </span>
                         </div>
                         <p class="posto-card__distancia">
                             <?php echo icone('mira', 'icone--pequeno'); ?>
-                            <?php echo etripNumeroPosto($posto['distancia_km']); ?> km do ponto escolhido
+                            <?php echo $distanciaLinhaReta !== null ? number_format($distanciaLinhaReta, 1, ',', '.') : '—'; ?> km em linha reta
                         </p>
+                        <?php if ($status === 'fora_de_servico' || $status === 'desconhecido'): ?>
+                            <p class="posto-aviso-status" role="status">
+                                <?php echo $status === 'fora_de_servico'
+                                    ? 'Este carregador pode estar fora de serviço. Confirme antes de se deslocar.'
+                                    : 'Status não informado pela fonte. Confirme antes de se deslocar.'; ?>
+                            </p>
+                        <?php endif; ?>
+                        <?php if ($avisoBateria !== ''): ?>
+                            <p class="posto-aviso-bateria" role="status"><?php echo htmlspecialchars($avisoBateria, ENT_QUOTES, 'UTF-8'); ?></p>
+                        <?php endif; ?>
                         <?php if ($endereco !== ''): ?>
                             <p class="posto-card__endereco">
                                 <?php echo htmlspecialchars($endereco, ENT_QUOTES, 'UTF-8'); ?>
-                                <button type="button" class="botao botao--secundario btn-copiar"
-                                        data-endereco="<?php echo htmlspecialchars($endereco, ENT_QUOTES, 'UTF-8'); ?>">
-                                    Copiar endereço
-                                </button>
                             </p>
                         <?php endif; ?>
                         <?php if ($localidade !== ''): ?>
@@ -191,9 +222,28 @@ $cssPagina = ['postos'];
                                 </li>
                             <?php endforeach; ?>
                         </ul>
-                        <a class="botao botao--secundario" href="/index.php?foco=<?php
-                            echo rawurlencode((string) $posto['lat'] . ',' . (string) $posto['lon']);
-                        ?>">Ver no mapa</a>
+                        <div class="posto-acoes">
+                            <a class="botao botao--secundario botao--pequeno posto-acao-principal" href="<?php echo htmlspecialchars($linkMapa, ENT_QUOTES, 'UTF-8'); ?>">Traçar rota</a>
+                            <?php if ($linkNavegar): ?>
+                                <a class="botao botao--primario botao--pequeno posto-acao-principal" href="<?php echo htmlspecialchars($linkNavegar, ENT_QUOTES, 'UTF-8'); ?>"
+                                   target="_blank" rel="noopener noreferrer" aria-label="Navegar até <?php echo htmlspecialchars((string) ($posto['nome'] ?? 'carregador'), ENT_QUOTES, 'UTF-8'); ?> no Google Maps">Navegar até aqui</a>
+                            <?php endif; ?>
+                            <?php if ($endereco !== '' || $coordsValidas): ?>
+                                <details class="posto-menu">
+                                    <summary class="botao botao--secundario botao--pequeno posto-menu__gatilho" aria-label="Mais ações para <?php echo htmlspecialchars((string) ($posto['nome'] ?? 'carregador'), ENT_QUOTES, 'UTF-8'); ?>" aria-controls="<?php echo htmlspecialchars($menuId, ENT_QUOTES, 'UTF-8'); ?>">
+                                        <span aria-hidden="true">⋯</span>
+                                    </summary>
+                                    <div class="posto-menu__painel" id="<?php echo htmlspecialchars($menuId, ENT_QUOTES, 'UTF-8'); ?>">
+                                        <?php if ($endereco !== ''): ?>
+                                            <button type="button" class="posto-menu__item btn-copiar" data-endereco="<?php echo htmlspecialchars($endereco, ENT_QUOTES, 'UTF-8'); ?>">Copiar endereço</button>
+                                        <?php endif; ?>
+                                        <?php if ($coordsValidas): ?>
+                                            <a class="posto-menu__item" href="<?php echo htmlspecialchars($linkMapa, ENT_QUOTES, 'UTF-8'); ?>">Abrir no mapa</a>
+                                        <?php endif; ?>
+                                    </div>
+                                </details>
+                            <?php endif; ?>
+                        </div>
                     </article>
                 <?php endforeach; ?>
             </div>

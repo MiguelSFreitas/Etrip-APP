@@ -23,7 +23,7 @@ if (is_string($folhasCss)) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1e88e5">
-<link rel="icon" type="image/png" href="/assets/img/etrip-logo-mini.png">
+<link rel="icon" type="image/png" id="favicon-etrip" href="/assets/img/etrip-logo-mini-tema:C.png">
 <title><?php echo htmlspecialchars($tituloPagina ?? 'ETRIP', ENT_QUOTES, 'UTF-8'); ?></title>
 
 <script>
@@ -39,6 +39,12 @@ if (is_string($folhasCss)) {
         if (opcoes.indexOf(pref) === -1) { pref = window.ETRIP_TEMA_SERVIDOR || 'auto'; }
         if (opcoes.indexOf(pref) === -1) { pref = 'auto'; }
         document.documentElement.dataset.tema = pref;
+        var escuro = pref === 'escuro' ||
+            (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var favicon = document.getElementById('favicon-etrip');
+        if (favicon) {
+            favicon.href = '/assets/img/etrip-logo-mini-tema:' + (escuro ? 'E' : 'C') + '.png';
+        }
     })();
 </script>
 

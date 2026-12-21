@@ -160,7 +160,7 @@ $cssPagina = ['marcas'];
     <main class="app app--estreito marcas-app">
         <header class="cabecalho-app">
             <a href="index.php" aria-label="Ir para o início">
-                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+                <?php echo etripLogoMini('logo-app'); ?>
             </a>
             <div>
                 <h1 class="titulo">Qual é o seu carro?</h1>

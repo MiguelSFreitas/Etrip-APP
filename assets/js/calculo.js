@@ -291,9 +291,12 @@
             html += '<p class="parada-cartao__linha parada-cartao__sem-reserva">' +
                 'Sem posto reserva seguro nas proximidades.</p>';
         }
+        var linkNavegar = textoOu(parada.link_navegar, '');
         html += '<div class="parada-cartao__acoes">' +
             '<button type="button" class="botao botao--secundario botao--pequeno" data-parada="' +
             escapar(parada.ordem) + '">Ver no mapa</button>' +
+            (linkNavegar ? '<a class="botao botao--secundario botao--pequeno" href="' + escapar(linkNavegar) +
+                '" target="_blank" rel="noopener noreferrer" aria-label="Navegar até a parada ' + escapar(parada.ordem) + ' no Google Maps">Navegar até aqui</a>' : '') +
             (endereco ? '<button type="button" class="botao botao--secundario botao--pequeno" data-copiar="' +
                 escapar(endereco) + '">Copiar endereço</button>' : '') +
             '</div></article>';
@@ -381,6 +384,24 @@
 
         html += listaAvisos(dados);
         html += linhaTempo(dados);
+
+        var linksGm = dados.links_google_maps || [];
+        var clsGm = String(dados.classificacao_seguranca || dados.situacao_paradas || dados.situacao || '');
+        if (linksGm.length && clsGm !== 'inviavel_com_seguranca' && clsGm !== 'erro') {
+            html += '<section class="gmaps-bloco" aria-label="Abrir no Google Maps">' +
+                '<h3 class="linha-tempo__titulo">Navegar no Google Maps</h3>' +
+                '<div class="gmaps-bloco__acoes">' +
+                linksGm.map(function (l) {
+                    var rotulo = textoOu(l.rotulo, 'Abrir no Google Maps');
+                    return '<a class="botao botao--secundario botao--pequeno" href="' + escapar(l.url) +
+                        '" target="_blank" rel="noopener noreferrer" aria-label="' + escapar(rotulo) + '">' +
+                        escapar(rotulo) + '</a>';
+                }).join('') +
+                '</div>' +
+                (linksGm.length > 1 ? '<p class="gmaps-bloco__nota">A viagem foi dividida por limite do Google Maps. A próxima parte começa na última parada da anterior.</p>' : '') +
+                '<p class="gmaps-bloco__aviso">O Google Maps pode traçar um caminho ligeiramente diferente e não conhece a bateria do seu carro. Mantenha as paradas planejadas.</p>' +
+                '</section>';
+        }
 
         if (paradas.length) {
             html += '<section class="paradas-lista" aria-label="Detalhes das paradas">' +

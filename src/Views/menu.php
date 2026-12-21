@@ -64,7 +64,7 @@ $iniciais = strtoupper(mb_substr($nomeUsuario, 0, 1, 'UTF-8') ?: 'E');
                 <span class="linha-lista__inicial"><?php echo icone('estrela'); ?></span>
                 <span class="linha-lista__corpo">
                     <span class="linha-lista__nome">ETRIP+ — Assinar</span>
-                    <span class="linha-lista__detalhe">Rotas inteligentes, estatísticas e muito mais</span>
+                    <span class="linha-lista__detalhe">Rotas inteligentes, Plano B, ida e volta e histórico ilimitado</span>
                 </span>
                 <span class="linha-lista__seta"><?php echo icone('seta'); ?></span>
             </button>
@@ -194,14 +194,86 @@ $iniciais = strtoupper(mb_substr($nomeUsuario, 0, 1, 'UTF-8') ?: 'E');
     </header>
     <div class="folha__corpo">
         <a href="index.php" class="logo-app--centralizado" aria-label="Ir para o início">
-            <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+            <?php echo etripLogoMini('logo-app'); ?>
         </a>
         <div class="cartao cartao--suave">
-            <div class="linha-lista"><span class="linha-lista__inicial"><?php echo icone('raio'); ?></span><span class="linha-lista__corpo"><span class="linha-lista__nome">Rotas inteligentes</span></span></div>
-            <div class="linha-lista"><span class="linha-lista__inicial"><?php echo icone('lista'); ?></span><span class="linha-lista__corpo"><span class="linha-lista__nome">Estatísticas</span></span></div>
-            <div class="linha-lista"><span class="linha-lista__inicial"><?php echo icone('escudo'); ?></span><span class="linha-lista__corpo"><span class="linha-lista__nome">Plano B</span></span></div>
-            <div class="linha-lista"><span class="linha-lista__inicial"><?php echo icone('bateria'); ?></span><span class="linha-lista__corpo"><span class="linha-lista__nome">Status dos carregadores</span></span></div>
+            <div class="linha-lista">
+                <span class="linha-lista__inicial"><?php echo icone('raio'); ?></span>
+                <span class="linha-lista__corpo">
+                    <span class="linha-lista__nome">Rotas inteligentes <span class="selo-breve">Em breve</span></span>
+                </span>
+            </div>
+            <div class="linha-lista">
+                <span class="linha-lista__inicial"><?php echo icone('escudo'); ?></span>
+                <span class="linha-lista__corpo">
+                    <span class="linha-lista__nome">Plano B <span class="selo-breve">Em breve</span></span>
+                </span>
+            </div>
+            <div class="linha-lista">
+                <span class="linha-lista__inicial"><?php echo icone('voltar'); ?></span>
+                <span class="linha-lista__corpo">
+                    <span class="linha-lista__nome">Ida e volta <span class="selo-breve">Em breve</span></span>
+                </span>
+            </div>
+            <div class="linha-lista">
+                <span class="linha-lista__inicial"><?php echo icone('relogio'); ?></span>
+                <span class="linha-lista__corpo">
+                    <span class="linha-lista__nome">Histórico ilimitado</span>
+                </span>
+            </div>
         </div>
+
+        <div class="cartao cartao--suave">
+            <p class="cartao__titulo">Free x ETRIP+</p>
+            <div class="plus-comparacao" role="table" aria-label="Comparação de planos">
+                <div class="plus-comparacao__linha plus-comparacao__linha--cabeca" role="row">
+                    <span role="columnheader">Recurso</span>
+                    <span role="columnheader">Free</span>
+                    <span role="columnheader">ETRIP+</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Mapa e rotas</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Multiparadas</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Consulta de carregadores</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Cálculo de autonomia</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                    <span role="cell" class="plus-comparacao__sim">Incluído</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Histórico</span>
+                    <span role="cell">Até <?php echo defined('ETRIP_LIMITE_HISTORICO_FREE') ? (int) ETRIP_LIMITE_HISTORICO_FREE : 10; ?> viagens</span>
+                    <span role="cell" class="plus-comparacao__sim">Ilimitado</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Rotas inteligentes</span>
+                    <span role="cell" class="plus-comparacao__nao">—</span>
+                    <span role="cell">Em breve</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Plano B</span>
+                    <span role="cell" class="plus-comparacao__nao">—</span>
+                    <span role="cell">Em breve</span>
+                </div>
+                <div class="plus-comparacao__linha" role="row">
+                    <span role="cell">Ida e volta</span>
+                    <span role="cell" class="plus-comparacao__nao">—</span>
+                    <span role="cell">Em breve</span>
+                </div>
+            </div>
+        </div>
+
         <div class="cartao">
             <p class="linha-lista__detalhe">Mensal</p>
             <p class="cartao__titulo">R$ 5,90 no primeiro mês</p>

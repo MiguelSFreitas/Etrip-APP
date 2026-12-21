@@ -6,6 +6,7 @@
  */
 
 require_once dirname(__DIR__, 2) . '/bootstrap.php';
+require_once ETRIP_RAIZ . '/backend/servicos/GoogleMapsLinks.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     etripApiErro('Método não permitido.', 405);
@@ -199,6 +200,34 @@ try {
         (array) ($resultado['avisos'] ?? []),
         (array) ($planejamento['avisos'] ?? [])
     ), fn($a) => is_string($a) && $a !== '')));
+
+    // Links oficiais do Google Maps (sem chave/SDK). Só com rota válida e
+    // classificação diferente de inviável. Coordenadas já validadas no servidor.
+    $classificacaoLinks = (string) ($resultado['classificacao_seguranca'] ?? $resultado['situacao'] ?? '');
+    $temRota = !empty($resultado['geometria']) && !empty($resultado['origem']['lat']) && !empty($resultado['destino']['lat']);
+    if ($temRota && $classificacaoLinks !== 'inviavel_com_seguranca' && $classificacaoLinks !== 'erro') {
+        $linksViagem = etripGoogleMapsLinksViagem($resultado['origem'], $resultado['paradas'] ?? [], $resultado['destino']);
+        $resultado['links_google_maps'] = $linksViagem['links'];
+        if (!empty($linksViagem['avisos'])) {
+            foreach ($linksViagem['avisos'] as $avisoLink) {
+                if (!in_array($avisoLink, $resultado['avisos'], true)) {
+                    $resultado['avisos'][] = $avisoLink;
+                }
+            }
+        }
+    } else {
+        $resultado['links_google_maps'] = [];
+    }
+
+    // Links por parada (navegar/ver) a partir das coords validadas do posto.
+    if (!empty($resultado['paradas']) && is_array($resultado['paradas'])) {
+        foreach ($resultado['paradas'] as $i => $parada) {
+            $posto = $parada['posto'] ?? [];
+            $latP = isset($posto['lat']) ? $posto['lat'] : null;
+            $lonP = isset($posto['lon']) ? $posto['lon'] : null;
+            $resultado['paradas'][$i]['link_navegar'] = etripGoogleMapsLinkNavegar($latP, $lonP);
+        }
+    }
 } catch (RuntimeException $e) {
     // Mensagens aqui são próprias do usuário; exceções internas nunca são expostas.
     etripApiErro($e->getMessage(), 400);
@@ -229,7 +258,7 @@ if (usuarioLogado() && !modoTesteAtivo()) {
             'duracao_min' => (int) $resultado['duracao_min'],
             'fonte' => in_array((string) $resultado['fonte'], ['api', 'cache', 'local'], true)
                 ? (string) $resultado['fonte'] : 'local',
-        ]);
+        ], souPremium());
         $salvo = true;
     } catch (Throwable $e) {
         if (function_exists('etripRegistrarFalha')) {

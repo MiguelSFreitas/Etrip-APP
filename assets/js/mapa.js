@@ -187,20 +187,68 @@
         }
     }
 
+    function gmapsLinkBusca(lat, lon) {
+        var la = Number(lat), lo = Number(lon);
+        if (!isFinite(la) || !isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) {
+            return '';
+        }
+        return 'https://www.google.com/maps/search/?api=1&query=' + la.toFixed(5) + '%2C' + lo.toFixed(5);
+    }
+
+    function gmapsLinkNavegar(lat, lon) {
+        var la = Number(lat), lo = Number(lon);
+        if (!isFinite(la) || !isFinite(lo) || la < -90 || la > 90 || lo < -180 || lo > 180) {
+            return '';
+        }
+        return 'https://www.google.com/maps/dir/?api=1&destination=' + la.toFixed(5) + '%2C' + lo.toFixed(5) + '&travelmode=driving';
+    }
+
+    function distanciaLinhaRetaKm(lat, lon) {
+        if (!mapa) { return null; }
+        var centro = mapa.getCenter();
+        var la = Number(lat), lo = Number(lon);
+        if (!isFinite(la) || !isFinite(lo)) { return null; }
+        var R = 6371;
+        function rad(v) { return v * Math.PI / 180; }
+        var dLat = rad(la - centro.lat);
+        var dLon = rad(lo - centro.lng);
+        var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(rad(centro.lat)) * Math.cos(rad(la)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
     function popupPosto(posto, titulo, classeExtra, extras) {
         posto = posto || {};
         var local = [posto.cidade, posto.uf].filter(Boolean).join(' · ');
+        var lat = Number(posto.lat), lon = Number(posto.lon);
+        var temCoord = isFinite(lat) && isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+        var linkNavegar = temCoord ? gmapsLinkNavegar(lat, lon) : '';
+        var dist = temCoord ? distanciaLinhaRetaKm(lat, lon) : null;
+        var status = String(posto.status || 'desconhecido');
         var html = '<div class="popup-posto' + (classeExtra || '') + '">' +
             '<strong class="popup-posto__titulo">' + escapar(titulo || textoOu(posto.nome, 'Carregador')) + '</strong>';
         html += linhaPopup('Endereço', textoOu(posto.endereco, 'Endereço não informado'));
         if (local) {
             html += linhaPopup('Local', local);
         }
+        if (dist !== null && isFinite(dist)) {
+            html += linhaPopup('Distância (linha reta)', dist.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' km');
+        }
         html += linhaPopup('Potência', potenciaTexto(posto));
         html += linhaPopup('Conectores', conectoresTexto(posto));
         html += linhaPopup('Status', statusTexto(posto.status));
+        if (status === 'fora_de_servico') {
+            html += '<p class="popup-posto__aviso" role="status">Pode estar fora de serviço. Confirme antes de se deslocar.</p>';
+        } else if (status === 'desconhecido') {
+            html += '<p class="popup-posto__aviso" role="status">Status não informado pela fonte. Confirme antes de se deslocar.</p>';
+        }
         html += linhaPopup('Atualização', atualizadoTexto(posto.atualizado_em));
         html += (extras || []).join('');
+        if (linkNavegar) {
+            html += '<div class="popup-posto__acoes">' +
+                '<a class="popup-posto__acao" href="' + escapar(linkNavegar) + '" target="_blank" rel="noopener noreferrer" aria-label="Navegar até este carregador no Google Maps">Navegar até aqui</a>' +
+                '</div>';
+        }
         return html + '</div>';
     }
 

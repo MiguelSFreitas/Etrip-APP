@@ -297,11 +297,13 @@ body:has(.tela-mapa) {
     text-align: left;
 }
 
-.busca-campo__icone {
+.busca-campo__icone,
+.busca-campo__icone.logo-mini {
     width: 26px;
     height: 26px;
     object-fit: contain;
     flex: none;
+    display: inline-flex;
 }
 
 .busca-campo__texto {
@@ -1077,4 +1079,59 @@ body:has(.tela-mapa) {
     .mapa-status {
         left: calc(424px + env(safe-area-inset-left));
     }
+}
+
+/* ---------- Google Maps links (viagem) ---------- */
+.gmaps-bloco {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--borda, rgba(128,128,128,.2));
+}
+.gmaps-bloco__acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+}
+.gmaps-bloco__acoes .botao {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.gmaps-bloco__nota,
+.gmaps-bloco__aviso {
+    margin-top: 10px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--texto-suave);
+}
+.gmaps-bloco__aviso {
+    color: var(--texto-secundario, var(--texto-suave));
+}
+
+/* ---------- Popup posto: ações ---------- */
+.popup-posto__acoes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+.popup-posto__acao {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    background: var(--superficie-2, rgba(128,128,128,.1));
+    color: var(--texto) !important;
+    border: 1px solid var(--borda, rgba(128,128,128,.2));
+}
+.popup-posto__acao:focus-visible {
+    outline: 2px solid var(--primaria);
+    outline-offset: 2px;
 }

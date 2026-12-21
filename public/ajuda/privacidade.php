@@ -16,7 +16,7 @@ $cssPagina = [];
 
         <header class="cabecalho-app">
             <a href="../index.php" aria-label="Ir para o início">
-                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+                <?php echo etripLogoMini('logo-app'); ?>
             </a>
             <h1 class="titulo">Política de Privacidade</h1>
             <p class="subtitulo">Como o ETRIP trata seus dados pessoais.</p>
@@ -33,10 +33,19 @@ $cssPagina = [];
             <h2 class="cartao__titulo margem-topo">Localização</h2>
             <p class="cartao__texto">
                 A <strong>localização é um dado pessoal</strong> quando identificada ou associada
-                a você. No momento, o ETRIP usa apenas cidades escolhidas por você e coordenadas
-                aproximadas dessas cidades para o histórico de viagens. O botão de localização do
-                dispositivo está desativado nesta versão. Nenhum dado de localização é enviado a
-                serviços externos nesta etapa.
+                a você. O ETRIP usa cidades/coordenadas escolhidas por você para calcular rotas e
+                estimar carregadores. Quando você usa a localização do dispositivo, ela é usada para
+                preencher a busca no mapa.
+            </p>
+
+            <h2 class="cartao__titulo margem-topo">Links para o Google Maps</h2>
+            <p class="cartao__texto">
+                Ao tocar em "Abrir no Google Maps" ou "Navegar até aqui",
+                o ETRIP abre um link oficial do Google Maps em nova aba. Nesse momento, as
+                <strong>coordenadas do ponto/rota</strong> são enviadas ao Google Maps para montar a
+                busca ou a navegação. A navegação acontece fora do ETRIP e fica sujeita aos termos e à
+                política de privacidade do Google. O ETRIP não envia seus dados de conta nem o estado da
+                bateria ao Google Maps por esses links.
             </p>
 
             <h2 class="cartao__titulo margem-topo">LGPD</h2>

@@ -53,11 +53,22 @@
         });
     }
 
+    function atualizarFavicon(pref) {
+        var favicon = document.getElementById('favicon-etrip');
+        if (!favicon) {
+            return;
+        }
+        var escuro = pref === 'escuro' ||
+            (pref === 'auto' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        favicon.href = '/assets/img/etrip-logo-mini-tema:' + (escuro ? 'E' : 'C') + '.png';
+    }
+
     ETRIP.aplicarTema = function (pref) {
         if (OPCOES.indexOf(pref) === -1) {
             pref = 'auto';
         }
         document.documentElement.dataset.tema = pref;
+        atualizarFavicon(pref);
         try {
             localStorage.setItem(CHAVE, pref);
         } catch (erro) {
@@ -72,7 +83,18 @@
     document.addEventListener('DOMContentLoaded', function () {
         var pref = preferenciaAtual();
         document.documentElement.dataset.tema = pref;
+        atualizarFavicon(pref);
         sincronizarMarcacao(pref);
+
+        if (window.matchMedia) {
+            var consultaEscura = window.matchMedia('(prefers-color-scheme: dark)');
+            var ouvir = consultaEscura.addEventListener
+                ? function () { consultaEscura.addEventListener('change', function () { atualizarFavicon('auto'); }); }
+                : function () { consultaEscura.addListener(function () { atualizarFavicon('auto'); }); };
+            if (preferenciaAtual() === 'auto') {
+                ouvir();
+            }
+        }
 
         document.querySelectorAll('[data-tema-opcao]').forEach(function (botao) {
             botao.addEventListener('click', function () {

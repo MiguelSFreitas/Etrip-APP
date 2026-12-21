@@ -16,7 +16,7 @@ $cssPagina = [];
 
         <header class="cabecalho-app">
             <a href="../index.php" aria-label="Ir para o início">
-                <img src="/assets/img/etrip-logo-mini.png" alt="ETRIP" class="logo-app">
+                <?php echo etripLogoMini('logo-app'); ?>
             </a>
             <h1 class="titulo">Termos de Uso</h1>
             <p class="subtitulo">Regras simples para usar o ETRIP com segurança.</p>
