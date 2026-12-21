@@ -23,6 +23,13 @@
         return div.innerHTML;
     }
 
+    /** Três pontos animados para o texto "Calculando...". */
+    function pontosAnimadosHtml() {
+        return '<span class="pontos-carregando" aria-hidden="true">' +
+            '<i>.</i><i>.</i><i>.</i>' +
+            '</span>';
+    }
+
     function numero(valor, casas) {
         var n = Number(valor);
         if (!isFinite(n)) {
@@ -631,10 +638,12 @@
             }
 
             botao.disabled = true;
-            botao.textContent = 'Calculando...';
+            botao.setAttribute('aria-busy', 'true');
+            botao.setAttribute('aria-label', 'Calculando viagem');
+            botao.innerHTML = 'Calculando' + pontosAnimadosHtml();
             if (area) {
                 area.innerHTML = '<article class="resultado-card resultado-card--carregando">' +
-                    '<h2 class="resultado-titulo">Calculando sua viagem...</h2>' +
+                    '<h2 class="resultado-titulo">Calculando sua viagem' + pontosAnimadosHtml() + '</h2>' +
                     '<p class="cartao__texto">Consultando rota, bateria e carregadores no caminho.</p>' +
                     '<div class="indicador-carregando" aria-hidden="true"><i></i><i></i><i></i></div>' +
                     '</article>';
@@ -672,6 +681,8 @@
                 }
             }).finally(function () {
                 botao.disabled = false;
+                botao.removeAttribute('aria-busy');
+                botao.removeAttribute('aria-label');
                 botao.textContent = 'Calcular viagem';
             });
         });

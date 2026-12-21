@@ -890,6 +890,29 @@ body:has(.tela-mapa) {
     to { opacity: 1; transform: scale(1); }
 }
 
+/* Os três pontos do texto "Calculando..." se movem enquanto a requisição roda. */
+.pontos-carregando {
+    display: inline-flex;
+    gap: 1px;
+    vertical-align: baseline;
+}
+.pontos-carregando i {
+    font-style: normal;
+    display: inline-block;
+    animation: pontos-calculando 1.05s infinite both;
+}
+.pontos-carregando i:nth-child(2) { animation-delay: .16s; }
+.pontos-carregando i:nth-child(3) { animation-delay: .32s; }
+
+@keyframes pontos-calculando {
+    0%, 70%, 100% { opacity: .25; transform: translateY(0); }
+    35% { opacity: 1; transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pontos-carregando i { animation: none; opacity: 1; }
+}
+
 .linha-tempo-bloco,
 .paradas-lista {
     display: flex;
