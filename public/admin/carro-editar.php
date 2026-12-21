@@ -28,13 +28,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $bateria = (float) ($_POST['bateria_kwh'] ?? 0);
         $consumo = (float) ($_POST['consumo_kwh_km'] ?? 0);
         $autonomia = (int) ($_POST['autonomia_km'] ?? 0);
-        $imagem = trim($_POST['caminho_imagem'] ?? '');
         $conector = trim($_POST['conector'] ?? '');
         $potencia = (float) ($_POST['potencia_max_kw'] ?? 0);
         $carroceria = trim($_POST['carroceria'] ?? '');
 
         if ($marcaId <= 0 || $marca === '' || $modelo === '' || $versao === '' || $bateria <= 0 || $consumo <= 0 || $autonomia <= 0) {
             throw new Exception('Preencha marca, modelo, versão, bateria, consumo e autonomia corretamente.');
+        }
+
+        $imagem = trim($_POST['caminho_imagem'] ?? '');
+        $enviada = etripUploadImagemCarro('imagem_arquivo');
+        if ($enviada !== '') {
+            $imagem = $enviada;
         }
 
         $stmt = $pdo->prepare(
@@ -68,6 +73,7 @@ if (!$carro) {
 }
 
 $marcas = $pdo->query('SELECT id, nome FROM marcas ORDER BY nome')->fetchAll(PDO::FETCH_ASSOC);
+$imagemAtual = etripLogoUrl($carro['caminho_imagem'] ?? '');
 
 $tituloPagina = 'Editar carro — ETRIP';
 $cssPagina = [];
@@ -100,8 +106,17 @@ $cssPagina = [];
         <?php endif; ?>
 
         <section class="cartao">
-            <form method="post" action="admin_editar_carro.php?id=<?php echo $id; ?>">
+            <form method="post" action="admin_editar_carro.php?id=<?php echo $id; ?>" enctype="multipart/form-data">
                 <input type="hidden" name="id" value="<?php echo $id; ?>">
+
+                <div class="admin-logo">
+                    <img id="carro-editar-preview" class="admin-logo__imagem" alt="Prévia da imagem do carro"
+                         <?php echo $imagemAtual !== ''
+                             ? 'src="' . htmlspecialchars($imagemAtual, ENT_QUOTES, 'UTF-8') . '"'
+                             : 'hidden'; ?>>
+                    <span id="carro-editar-inicial" class="admin-logo__inicial" aria-hidden="true"
+                          <?php echo $imagemAtual !== '' ? 'hidden' : ''; ?>>?</span>
+                </div>
 
                 <p class="campo">
                     <label class="etiqueta" for="marca_id">Marca</label>
@@ -121,7 +136,7 @@ $cssPagina = [];
                             <img class="admin-linha__logo" src="<?php echo htmlspecialchars($logoMarca, ENT_QUOTES, 'UTF-8'); ?>"
                                  alt="Logo <?php echo htmlspecialchars($carro['marca'], ENT_QUOTES, 'UTF-8'); ?>">
                         </span>
-                    <?php endif; ?>>
+                    <?php endif; ?>
                 </p>
                 <p class="campo">
                     <label class="etiqueta" for="modelo">Modelo</label>
@@ -159,8 +174,17 @@ $cssPagina = [];
                     <input class="entrada" type="text" name="carroceria" id="carroceria" placeholder="Hatch / SUV" value="<?php echo htmlspecialchars($carro['carroceria'], ENT_QUOTES, 'UTF-8'); ?>">
                 </p>
                 <p class="campo">
-                    <label class="etiqueta" for="caminho_imagem">Caminho da imagem</label>
-                    <input class="entrada" type="text" name="caminho_imagem" id="caminho_imagem" value="<?php echo htmlspecialchars($carro['caminho_imagem'], ENT_QUOTES, 'UTF-8'); ?>">
+                    <label class="etiqueta" for="caminho_imagem">Caminho da imagem (opcional)</label>
+                    <input class="entrada" type="text" name="caminho_imagem" id="caminho_imagem"
+                           value="<?php echo htmlspecialchars($carro['caminho_imagem'], ENT_QUOTES, 'UTF-8'); ?>"
+                           data-preview="carro-editar-preview" data-inicial="carro-editar-inicial">
+                </p>
+                <p class="campo">
+                    <label class="etiqueta" for="imagem_arquivo">Ou envie a imagem (PNG/JPG/WEBP, até 2 MB)</label>
+                    <input class="entrada" type="file" name="imagem_arquivo" id="imagem_arquivo"
+                           accept="image/png,image/jpeg,image/webp"
+                           data-preview="carro-editar-preview" data-inicial="carro-editar-inicial"
+                           data-caminho="caminho_imagem">
                 </p>
 
                 <div class="login-acoes">
@@ -175,5 +199,6 @@ $cssPagina = [];
 
     <script src="/assets/js/tema.js"></script>
     <script src="/assets/js/menu.js"></script>
+    <script src="/assets/js/admin.js"></script>
 </body>
 </html>

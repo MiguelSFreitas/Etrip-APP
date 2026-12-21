@@ -41,6 +41,7 @@ function tmPosto(int $id, float $lat, float $lon, float $potencia = 150.0, strin
         'uf' => 'ES',
         'lat' => $lat,
         'lon' => $lon,
+        'desvio_km' => 0.0,
         'potencia_max_kw' => $potencia,
         'status' => $status,
         'atualizado_em' => gmdate('c'),
@@ -241,7 +242,8 @@ $planoAuditoria = etripMotorMontarPlano(
     ],
     [
         'capacidade' => 60.0, 'consumo' => 0.20, 'bateria_inicial' => 90.0,
-        'reserva_final' => 20.0, 'aceitos' => null,
+        'reserva_final' => 20.0, 'aceitos' => etripConectoresAceitos('CCS2'),
+        'distancia_km' => 200.0, 'duracao_min' => 267, 'tem_local' => false,
     ]
 );
 $planoInseguro = etripMotorInjetarBateriaInsegura($planoAuditoria);
@@ -336,6 +338,90 @@ tmOk(
     count($linha) === 2 && $linha[0][0] === -20.3155 && $linha[0][1] === -40.3128,
     'linha da ORS volta em [lat,lon] sem trocar os eixos'
 );
+
+/** ------------------------------------------------------------------ 11 */
+tmTitulo('11) Rota longa: cobertura até o fim e redução sem concentrar no início');
+$gLongaReal = tmGeometria(1200);
+$postosLonga = tmPostosNosKms($gLongaReal, range(80, 1120, 80));
+$entradaLonga = tmEntrada($gLongaReal, 1200, 80, $postosLonga, 20.0);
+$rLongaReal = etripParadasCalcular($entradaLonga);
+tmOk($rLongaReal['situacao'] === 'com_paradas', '1200 km com postos a cada 80 km: plano encontrado');
+tmOk(count($rLongaReal['paradas']) >= 5, '1200 km: várias paradas (' . count($rLongaReal['paradas']) . ')');
+tmOk(!empty($rLongaReal['paradas']), '1200 km: plano não vazio');
+$ultimaParadaLonga = end($rLongaReal['paradas']);
+tmOk((float) $ultimaParadaLonga['km_acumulado'] > 800, 'redução não descarta os postos do fim da rota');
+tmOk(
+    (int) $entradaLonga['_contagem']['ocm'] > MAX_CONSULTAS_OCM_POR_CALCULO,
+    'orçamento OCM se estende em rota longa (' . $entradaLonga['_contagem']['ocm'] . ' consultas)'
+);
+tmOk($rLongaReal['bateria_final_percentual'] >= 20, '1200 km: chegada final mantém a reserva desejada');
+
+$candidatosLongos = [];
+for ($km = 20; $km <= 1180; $km += 20) {
+    $ponto = etripPontoNaRota($gLongaReal, (float) $km);
+    $candidatosLongos[] = [
+        'id' => $km, 'km_rota' => (float) $km, 'distancia_rota_km' => 0.5,
+        'desvio_km' => 1.0, 'status' => 'operacional',
+        'potencia_max_kw' => 150.0, 'potencia_efetiva_kw' => 105.0,
+        'cidade' => 'Cidade', 'endereco' => 'Rodovia',
+        'conectores' => [], 'lat' => $ponto[0], 'lon' => $ponto[1],
+    ];
+}
+$reduzidosLongos = etripMotorReduzirCandidatos($candidatosLongos);
+$kmsReduzidos = array_column($reduzidosLongos, 'km_rota');
+tmOk(count($reduzidosLongos) <= MAX_CANDIDATOS_PLANO, 'redução respeita o teto de candidatos');
+tmOk(max($kmsReduzidos) >= 1000, 'redução cobre o fim da viagem (último km ' . max($kmsReduzidos) . ')');
+
+/** ------------------------------------------------------------------ 12 */
+tmTitulo('12) Bateria abaixo da desejada: plano obrigatório com partida curta');
+$gPartida = tmGeometria(60);
+$entradaPartida = tmEntrada($gPartida, 60, 15, tmPostosNosKms($gPartida, [8]), 20.0);
+$rPartida = etripParadasCalcular($entradaPartida);
+tmOk($rPartida['situacao'] === 'com_paradas', '15% na saída não é erro se houver posto próximo');
+tmOk(count($rPartida['paradas']) === 1, 'partida baixa gera uma parada obrigatória');
+tmOk($rPartida['bateria_final_percentual'] >= 20, 'partida baixa ainda chega com a reserva desejada');
+foreach ($rPartida['paradas'] as $parada) {
+    tmOk($parada['bateria_chegada'] >= RESERVA_MINIMA_PERCENTUAL, 'partida baixa: posto acima do piso de 10%');
+}
+$gAbaixoPiso = tmGeometria(60);
+$rAbaixoPiso = etripParadasCalcular(tmEntrada($gAbaixoPiso, 60, 9, tmPostosNosKms($gAbaixoPiso, [8]), 20.0));
+tmOk($rAbaixoPiso['situacao'] === 'inviavel_com_seguranca', 'abaixo de 10% continua bloqueado');
+
+/** ------------------------------------------------------------------ 13 */
+tmTitulo('13) Reserva desejada impossível: modo "com atenção" no piso de 10%');
+$gAtencao = tmGeometria(300);
+$entradaAtencao = tmEntrada($gAtencao, 300, 80, tmPostosNosKms($gAtencao, [150]), 30.0);
+$rAtencao = etripParadasCalcular($entradaAtencao);
+tmOk($rAtencao['situacao'] === 'com_paradas', 'plano com piso de 10% é encontrado');
+tmOk((float) $rAtencao['reserva_percentual_efetiva'] === 30.0, 'reserva desejada continua informada');
+tmOk((float) $rAtencao['reserva_percentual_plano'] === RESERVA_MINIMA_PERCENTUAL, 'reserva do plano é o piso de 10%');
+tmOk($rAtencao['classificacao_seguranca'] === 'com_atencao', 'modo brando é classificado com atenção');
+tmOk($rAtencao['bateria_final_percentual'] >= RESERVA_MINIMA_PERCENTUAL, 'modo brando nunca fica abaixo de 10%');
+tmOk(
+    strpos(implode(' ', $rAtencao['avisos']), 'reserva desejada') !== false,
+    'modo brando avisa que a reserva desejada não foi atendida'
+);
+
+/** ------------------------------------------------------------------ 14 */
+tmTitulo('14) Rota real 6% maior não derruba plano já auditado');
+$gReal6 = tmGeometria(300);
+$entradaReal6 = tmEntrada($gReal6, 300, 90, tmPostosNosKms($gReal6, [150]), 20.0);
+$contagemReal6 = &$entradaReal6['_contagem'];
+$entradaReal6['rota_com_paradas'] = function (array $pontos) use (&$contagemReal6): array {
+    $contagemReal6['ors']++;
+    return [
+        'fonte' => 'api',
+        'distancia_km' => 318.0,
+        'duracao_min' => 424,
+        'geometria' => [],
+    ];
+};
+$rReal6 = etripParadasCalcular($entradaReal6);
+tmOk($rReal6['situacao'] === 'com_paradas', 'plano auditado é mantido');
+tmOk($rReal6['bateria_final_percentual'] !== null, 'bateria final não é zerada por divergência de 6%');
+tmOk($rReal6['bateria_final_percentual'] >= RESERVA_MINIMA_PERCENTUAL, 'plano mantido acima do piso');
+tmOk($rReal6['classificacao_seguranca'] === 'com_atencao', 'divergência vira classificação com atenção');
+tmOk((int) $rReal6['iteracoes'] === 2, 'conferência ainda registra a 2ª iteração');
 
 tmLinha('');
 tmLinha($falhas === 0 ? 'RESULTADO: MOTOR SEGURO OK (0 falhas).' : 'RESULTADO: ' . $falhas . ' falha(s).');

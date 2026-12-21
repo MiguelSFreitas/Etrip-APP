@@ -170,8 +170,10 @@ try {
         'distancia_km', 'duracao_min', 'tempo_carga_min', 'tempo_total_min',
         'geometria', 'paradas', 'trechos', 'postos_consultados',
         'bateria_final_percentual', 'trecho_problematico_km',
-        'reserva_percentual_efetiva', 'consultas_ocm', 'consultas_ors',
-        'iteracoes', 'conferencia_rota_real', 'fonte',
+        'reserva_percentual_efetiva', 'reserva_percentual_plano',
+        'consultas_ocm', 'consultas_ors',
+        'iteracoes', 'conferencia_rota_real', 'distancia_real_km', 'fonte',
+        'planos_rejeitados', 'cidades_rota',
     ] as $campo) {
         if (array_key_exists($campo, $planejamento)) {
             $resultado[$campo] = $planejamento[$campo];
@@ -186,6 +188,7 @@ try {
     $resultado['classificacao_texto'] = [
         'seguro' => 'Seguro',
         'com_atencao' => 'Com atenção',
+        'exige_planejamento_especial' => 'Planejamento especial',
         'inviavel_com_seguranca' => 'Inviável com segurança',
     ][$classificacao] ?? 'Inviável com segurança';
 

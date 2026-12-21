@@ -34,6 +34,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 throw new Exception('Marca não encontrada. Crie a marca antes de adicionar o carro.');
             }
 
+            $imagem = trim($_POST['caminho_imagem'] ?? '');
+            $enviada = etripUploadImagemCarro('imagem_arquivo');
+            if ($enviada !== '') {
+                $imagem = $enviada;
+            }
+
             $stmt = $pdo->prepare(
                 'INSERT INTO carros
                     (marca_id, marca, modelo, versao, bateria_kwh, consumo_kwh_km, autonomia_km,
@@ -48,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bateria,
                 $consumo,
                 $autonomia,
-                trim($_POST['caminho_imagem'] ?? ''),
+                $imagem,
                 trim($_POST['conector'] ?? ''),
                 (float) ($_POST['potencia_max_kw'] ?? 0),
                 trim($_POST['carroceria'] ?? ''),
@@ -101,8 +107,13 @@ $cssPagina = [];
 
         <section class="cartao">
             <h2 class="cartao__titulo">Adicionar carro</h2>
-            <form method="post" action="admin_carros.php" class="margem-topo">
+            <form method="post" action="admin_carros.php" enctype="multipart/form-data" class="margem-topo">
                 <input type="hidden" name="acao" value="adicionar_carro">
+
+                <div class="admin-logo">
+                    <img id="preview-nova-imagem-carro" class="admin-logo__imagem" alt="Prévia da imagem do carro" hidden>
+                    <span id="preview-nova-inicial-carro" class="admin-logo__inicial" aria-hidden="true">?</span>
+                </div>
 
                 <p class="campo">
                     <label class="etiqueta" for="carro-marca">Marca</label>
@@ -128,7 +139,19 @@ $cssPagina = [];
                     <span class="campo__ajuda">Deixe em branco ou zero quando a ficha técnica não informar. O ETRIP mostrará “Potência não informada” e não inventará tempo de recarga.</span>
                 </p>
                 <p class="campo"><label class="etiqueta" for="carro-carroceria">Carroceria</label><input class="entrada" type="text" name="carroceria" id="carro-carroceria" placeholder="Hatch / SUV"></p>
-                <p class="campo"><label class="etiqueta" for="carro-imagem">Imagem (caminho)</label><input class="entrada" type="text" name="caminho_imagem" id="carro-imagem" placeholder="assets/img/carros/exemplo.png"></p>
+                <p class="campo">
+                    <label class="etiqueta" for="carro-imagem">Caminho da imagem (opcional)</label>
+                    <input class="entrada" type="text" name="caminho_imagem" id="carro-imagem"
+                           placeholder="assets/img/carrosimg/exemplo.png"
+                           data-preview="preview-nova-imagem-carro" data-inicial="preview-nova-inicial-carro">
+                </p>
+                <p class="campo">
+                    <label class="etiqueta" for="carro-imagem-arquivo">Ou envie a imagem (PNG/JPG/WEBP, até 2 MB)</label>
+                    <input class="entrada" type="file" name="imagem_arquivo" id="carro-imagem-arquivo"
+                           accept="image/png,image/jpeg,image/webp"
+                           data-preview="preview-nova-imagem-carro" data-inicial="preview-nova-inicial-carro"
+                           data-caminho="carro-imagem">
+                </p>
 
                 <button type="submit" class="botao botao--primario" <?php echo $marcas ? '' : 'disabled'; ?>>
                     Salvar carro no banco
@@ -141,11 +164,14 @@ $cssPagina = [];
 
             <div class="admin-lista margem-topo">
                 <?php foreach ($carros as $carro): ?>
-                    <?php $logo = etripLogoUrl($carro['marca_logo'] ?? ''); ?>
+                    <?php
+                    $imagemCarro = etripLogoUrl($carro['caminho_imagem'] ?? '');
+                    $logo = $imagemCarro !== '' ? $imagemCarro : etripLogoUrl($carro['marca_logo'] ?? '');
+                    ?>
                     <div class="admin-linha">
                         <?php if ($logo !== ''): ?>
                             <img class="admin-linha__logo" src="<?php echo htmlspecialchars($logo, ENT_QUOTES, 'UTF-8'); ?>"
-                                 alt="Logo <?php echo htmlspecialchars($carro['marca_nome'] ?? 'marca', ENT_QUOTES, 'UTF-8'); ?>">
+                                 alt="Imagem de <?php echo htmlspecialchars(trim($carro['modelo'] . ' ' . $carro['versao']), ENT_QUOTES, 'UTF-8'); ?>">
                         <?php else: ?>
                             <span class="linha-lista__inicial" aria-hidden="true">
                                 <?php echo htmlspecialchars(mb_substr($carro['marca_nome'] ?? '?', 0, 1, 'UTF-8'), ENT_QUOTES, 'UTF-8'); ?>
@@ -202,5 +228,6 @@ $cssPagina = [];
 
     <script src="/assets/js/tema.js"></script>
     <script src="/assets/js/menu.js"></script>
+    <script src="/assets/js/admin.js"></script>
 </body>
 </html>

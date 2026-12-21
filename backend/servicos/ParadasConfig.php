@@ -55,10 +55,13 @@ const INTERVALO_BUSCA_KM = 40.0;
 const RAIO_BUSCA_KM = 20.0;
 
 /**
- * Proteção de cota: máximo de consultas OCM por cálculo.
- * 20 consultas × 40 km cobrem até 800 km de rota sem deixar lacunas no corredor.
+ * Proteção de cota: mínimo e teto de consultas OCM por cálculo.
+ * O motor usa no mínimo 20 consultas e, em rotas longas, estende o orçamento
+ * até cobrir TODA a rota (um ponto a cada INTERVALO_BUSCA_KM), limitado a 60
+ * para não transformar o cálculo em uma varredura sem fim.
  */
 const MAX_CONSULTAS_OCM_POR_CALCULO = 20;
+const MAX_CONSULTAS_OCM_ROTA_LONGA = 60;
 
 /** Cache de postos por região: 6 horas. */
 const CACHE_REGIAO_SEGUNDOS = 21600;

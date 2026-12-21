@@ -25,7 +25,7 @@ require_once dirname(__DIR__, 2) . '/src/Servicos/CalculoServico.php';
 function etripParadasErro(string $mensagem): array
 {
     return [
-        'erro' => false,
+        'erro' => true,
         'situacao' => 'inviavel_com_seguranca',
         'classificacao_seguranca' => 'inviavel_com_seguranca',
         'titulo' => 'Inviável com segurança',
@@ -43,6 +43,7 @@ function etripParadasErro(string $mensagem): array
         'bateria_final_percentual' => null,
         'trecho_problematico_km' => null,
         'reserva_percentual_efetiva' => null,
+        'reserva_percentual_plano' => null,
         'posto_sugerido_origem' => null,
         'consultas_ocm' => 0,
         'consultas_ors' => 0,
@@ -109,7 +110,16 @@ function etripMotorColetar(array $entrada, array $preparada, array &$contexto): 
     $amostras = etripGeometriaPontosBusca($preparada, INTERVALO_BUSCA_KM);
     $aceitos = $contexto['aceitos'];
     $buscar = $entrada['buscar_postos'] ?? null;
-    $maxConsultas = max(1, min(MAX_CONSULTAS_OCM_POR_CALCULO, (int) ($entrada['max_consultas_postos'] ?? MAX_CONSULTAS_OCM_POR_CALCULO)));
+    // Rotas longas precisam de mais amostras: 20 pontos a cada 40 km cobrem
+    // apenas ~800 km. Estende o orçamento até o fim do traçado, dentro de um
+    // teto fixo, para não vender como inviável uma viagem que só não foi
+    // verificada. Quem chamar pode passar um limite menor para testes.
+    $amostrasNecessarias = (int) ceil((float) $contexto['distancia_km'] / INTERVALO_BUSCA_KM) + 1;
+    $orcamento = max(
+        MAX_CONSULTAS_OCM_POR_CALCULO,
+        min(MAX_CONSULTAS_OCM_ROTA_LONGA, $amostrasNecessarias)
+    );
+    $maxConsultas = max(1, min($orcamento, (int) ($entrada['max_consultas_postos'] ?? $orcamento)));
     $memoria = [];
     $vistos = [];
     $candidatos = [];
@@ -294,19 +304,56 @@ function etripMotorReduzirCandidatos(array $candidatos): array
     if (count($candidatos) <= MAX_CANDIDATOS_PLANO) {
         return $candidatos;
     }
+
     $faixas = [];
     foreach ($candidatos as $posto) {
         $faixa = (int) floor((float) $posto['km_rota'] / LARGURA_FAIXA_CANDIDATOS_KM);
         $faixas[$faixa][] = $posto;
     }
-    $selecionados = [];
-    foreach ($faixas as $grupo) {
+    ksort($faixas, SORT_NUMERIC);
+    foreach ($faixas as &$grupo) {
         usort($grupo, fn($a, $b) => etripMotorRank($a) <=> etripMotorRank($b));
-        $selecionados = array_merge($selecionados, array_slice($grupo, 0, MAX_CANDIDATOS_POR_FAIXA));
     }
-    if (count($selecionados) > MAX_CANDIDATOS_PLANO) {
-        usort($selecionados, fn($a, $b) => etripMotorRank($a) <=> etripMotorRank($b));
-        $selecionados = array_slice($selecionados, 0, MAX_CANDIDATOS_PLANO);
+    unset($grupo);
+
+    // Importante: o corte por rank NÃO pode concentrar os candidatos no início
+    // da rota. Em viagens longas isso deixava o último trecho sem cobertura e
+    // transformava um plano possível em "inviável com segurança".
+    $indices = array_keys($faixas);
+    $totalFaixas = count($indices);
+    $selecionadosPorFaixa = [];
+    $slots = min($totalFaixas, MAX_CANDIDATOS_PLANO);
+    for ($i = 0; $i < $slots; $i++) {
+        $indice = $totalFaixas <= MAX_CANDIDATOS_PLANO
+            ? $indices[$i]
+            : $indices[(int) round($i * ($totalFaixas - 1) / (MAX_CANDIDATOS_PLANO - 1))];
+        $selecionadosPorFaixa[$indice] = 1;
+    }
+
+    // Distribui as vagas restantes entre as faixas já escolhidas, de circular
+    // para frente, mantendo cobertura ao longo de toda a viagem.
+    $restante = MAX_CANDIDATOS_PLANO - array_sum($selecionadosPorFaixa);
+    while ($restante > 0) {
+        $adicionou = false;
+        foreach (array_keys($selecionadosPorFaixa) as $indice) {
+            $disponiveis = min(MAX_CANDIDATOS_POR_FAIXA, count($faixas[$indice]));
+            if ($selecionadosPorFaixa[$indice] < $disponiveis) {
+                $selecionadosPorFaixa[$indice]++;
+                $restante--;
+                $adicionou = true;
+                if ($restante === 0) {
+                    break;
+                }
+            }
+        }
+        if (!$adicionou) {
+            break;
+        }
+    }
+
+    $selecionados = [];
+    foreach ($selecionadosPorFaixa as $indice => $quantidade) {
+        $selecionados = array_merge($selecionados, array_slice($faixas[$indice], 0, $quantidade));
     }
     usort($selecionados, fn($a, $b) => $a['km_rota'] <=> $b['km_rota']);
     return $selecionados;
@@ -691,15 +738,33 @@ function etripMotorClassificar(array $plano, array $ctx): string
         return 'seguro';
     }
     foreach ($plano['paradas'] as $parada) {
+        $posto = (array) ($parada['posto'] ?? []);
         if (!empty($parada['sem_backup_seguro'])) {
             return 'com_atencao';
         }
         if ((int) $parada['bateria_chegada'] < CONFORTO_CHEGADA_POSTO_PERCENTUAL) {
             return 'com_atencao';
         }
+        if ((float) ($posto['potencia_max_kw'] ?? 0) < POTENCIA_MIN_VIAGEM_KW
+            || (float) ($posto['potencia_efetiva_kw'] ?? 0) <= 0
+            || $parada['minutos_carga'] === null) {
+            return 'com_atencao';
+        }
+        if (($posto['status'] ?? 'desconhecido') !== 'operacional') {
+            return 'com_atencao';
+        }
+        if (($posto['idade_dias'] ?? null) !== null
+            && (int) $posto['idade_dias'] > DADOS_DESATUALIZADOS_DIAS) {
+            return 'com_atencao';
+        }
     }
     if (!empty($ctx['tem_local'])) {
         return 'com_atencao';
+    }
+    foreach ((array) ($ctx['fontes'] ?? []) as $fonte) {
+        if ($fonte !== 'api') {
+            return 'com_atencao';
+        }
     }
     return 'seguro';
 }
@@ -872,9 +937,9 @@ function etripMotorConferirRotaReal(array &$plano, array &$ctx, array $entrada, 
     $estat['distancia_real_km'] = $real;
 
     $avaliacao = etripMotorAvaliarDistanciaReal($plano, $ctx, $real);
-    $deveReplanejar = $real > $planejada * 1.05
-        || abs($real - $planejada) > 1.0
-        || $avaliacao['replanejar'];
+    // Pequenas divergências não justificam descarte: apenas o que pode
+    // quebrar o piso/reserva ou um aumento real relevante pede revisão.
+    $deveReplanejar = $real > $planejada * 1.05 || $avaliacao['replanejar'];
 
     if (!$deveReplanejar) {
         $plano['distancia_km'] = $real;
@@ -909,12 +974,22 @@ function etripMotorConferirRotaReal(array &$plano, array &$ctx, array $entrada, 
         // A auditoria final refaz os trechos com o contexto que gerou o plano.
         $ctx = $ctxReal;
         etripMotorAvisar($avisos, 'A rota com as paradas é maior que o estimado; o planejamento foi revisado.');
-    } else {
+    } elseif (($avaliacao['motivo'] ?? '') === 'piso') {
         etripMotorAvisar($avisos, 'A distância real com as paradas tornou o plano inseguro. Não recomendamos seguir sem recarregar antes.');
         $plano['bateria_final'] = null;
         $plano['situacao'] = 'inviavel_com_seguranca';
         $plano['titulo'] = 'Inviável com segurança';
         $plano['descricao'] = 'A rota conferida com as paradas não garante a reserva mínima. Recarregue antes de viajar ou revise o destino.';
+    } else {
+        // A rota ficou maior, mas o plano original passou na auditoria e
+        // continua acima do piso de 10%. Descartá-lo aqui transformava um
+        // plano possível em "erro" apenas por 5–10% de divergência da ORS.
+        $estat['conferencia_rota_real'] = 'divergente_com_atencao';
+        $plano['_classificacao_forcada'] = 'com_atencao';
+        etripMotorAvisar(
+            $avisos,
+            'A rota conferida ficou maior que o estimado; mantivemos o plano auditado, mas siga com atenção às paradas.'
+        );
     }
 }
 
@@ -982,10 +1057,10 @@ function etripParadasCalcular(array $entrada): array
     etripMotorAvisar($avisos, 'Valores estimados: clima, vento, relevo, ar-condicionado, velocidade e carregadores podem alterar o resultado.');
 
     $preparada = etripGeometriaPreparar($geometriaBruta);
-    if ($bateriaInicial < RESERVA_MINIMA_PERCENTUAL || $bateriaInicial <= $reservaFinal) {
+    if ($bateriaInicial < RESERVA_MINIMA_PERCENTUAL) {
         $mensagem = 'Com ' . rtrim(rtrim(number_format($bateriaInicial, 0, ',', '.'), '0'), ',')
             . '% na saída você já estaria abaixo do mínimo seguro de '
-            . number_format($reservaFinal, 0, ',', '.') . '%. Recarregue antes de viajar.';
+            . number_format(RESERVA_MINIMA_PERCENTUAL, 0, ',', '.') . '%. Recarregue antes de viajar.';
         $avisos[] = $mensagem;
         $erro = etripParadasErro($mensagem);
         $erro['descricao'] = $mensagem;
@@ -993,6 +1068,17 @@ function etripParadasCalcular(array $entrada): array
         $erro['avisos'] = $avisos;
         $erro['fonte'] = (string) ($entrada['fonte_rota'] ?? 'api');
         return $erro;
+    }
+    if ($bateriaInicial <= $reservaFinal) {
+        // Sair abaixo da reserva desejada não é, por si só, inviável: basta
+        // existir um carregador compatível logo após a origem. O grafo ainda
+        // exige >= 10% em todo nó e >= reserva desejada na chegada.
+        etripMotorAvisar(
+            $avisos,
+            'Você começa com ' . rtrim(rtrim(number_format($bateriaInicial, 0, ',', '.'), '0'), ',')
+            . '% e a reserva desejada é de ' . number_format($reservaFinal, 0, ',', '.')
+            . '%. A primeira parada será obrigatória e precisa estar próxima da origem.'
+        );
     }
 
     $origemLat = (float) ($entrada['origem_lat'] ?? $geometriaBruta[0][0]);
@@ -1070,6 +1156,26 @@ function etripParadasCalcular(array $entrada): array
         $planos = etripMotorPlanosValidos($contexto, $avisos, $estat);
     }
 
+    // Último recurso antes de declarar inviável: tentar fechar apenas o piso
+    // absoluto de 10%. Nunca se aceita plano abaixo dele, e a auditoria roda
+    // com o MESMO contexto usado para gerar o plano.
+    $reservaPlano = $reservaFinal;
+    if (!$planos && $reservaFinal > RESERVA_MINIMA_PERCENTUAL) {
+        $ctxAtencao = $contexto;
+        $ctxAtencao['reserva_final'] = RESERVA_MINIMA_PERCENTUAL;
+        $planos = etripMotorPlanosValidos($ctxAtencao, $avisos, $estat);
+        if ($planos) {
+            $contexto = $ctxAtencao;
+            $reservaPlano = RESERVA_MINIMA_PERCENTUAL;
+            etripMotorAvisar(
+                $avisos,
+                'Não foi possível garantir a reserva desejada de '
+                . number_format($reservaFinal, 0, ',', '.')
+                . '%. O plano encontrado mantém somente o mínimo seguro de 10%: siga com atenção.'
+            );
+        }
+    }
+
     if (!$planos) {
         $avisosFinais = $avisos;
         $erro = etripParadasErro(
@@ -1080,9 +1186,26 @@ function etripParadasCalcular(array $entrada): array
         $erro['reserva_percentual_efetiva'] = $reservaFinal;
         $erro['postos_consultados'] = $postosConsultados;
         $erro['consultas_ocm'] = (int) $contexto['consultas_ocm'];
-        $erro['trecho_problematico_km'] = round(min($distancia, $distancia * 0.5), 1);
+        // O trecho problemático é a maior lacuna real entre postos aceitos,
+        // não metade da viagem inventada.
+        $marcos = [0.0];
+        foreach ($postosConsultados as $posto) {
+            if (!empty($posto['aceito'])) {
+                $marcos[] = max(0.0, min($distancia, (float) $posto['km_rota']));
+            }
+        }
+        $marcos[] = $distancia;
+        sort($marcos, SORT_NUMERIC);
+        $maiorLacuna = 0.0;
+        for ($i = 1; $i < count($marcos); $i++) {
+            $maiorLacuna = max($maiorLacuna, $marcos[$i] - $marcos[$i - 1]);
+        }
+        $erro['trecho_problematico_km'] = round($maiorLacuna > 0 ? $maiorLacuna : $distancia, 1);
         $maisPerto = null;
-        foreach ($contexto['postos_consultados'] as $posto) {
+        foreach ($postosConsultados as $posto) {
+            if (empty($posto['aceito']) || ($posto['status'] ?? '') === 'fora_de_servico') {
+                continue;
+            }
             $dist = etripDistanciaKm($origemLat, $origemLon, (float) $posto['lat'], (float) $posto['lon']);
             if ($maisPerto === null || $dist < $maisPerto['distancia_km']) {
                 $maisPerto = [
@@ -1119,6 +1242,13 @@ function etripParadasCalcular(array $entrada): array
     }
 
     $classificacao = etripMotorClassificar($plano, $contexto);
+    if (($plano['_classificacao_forcada'] ?? '') === 'com_atencao' && $classificacao === 'seguro') {
+        $classificacao = 'com_atencao';
+    }
+    unset($plano['_classificacao_forcada']);
+    if ($reservaPlano < $reservaFinal) {
+        $classificacao = 'com_atencao';
+    }
     if ($plano['bateria_final'] === null || $plano['bateria_final'] < RESERVA_MINIMA_PERCENTUAL) {
         $classificacao = 'inviavel_com_seguranca';
         if (($plano['situacao'] ?? '') !== 'inviavel_com_seguranca') {
@@ -1161,9 +1291,13 @@ function etripParadasCalcular(array $entrada): array
     $tituloPadrao = $plano['paradas']
         ? 'Viagem com ' . count($plano['paradas']) . (count($plano['paradas']) === 1 ? ' parada' : ' paradas')
         : 'Sua bateria aguenta!';
-    $descricaoPadrao = $plano['paradas']
-        ? 'Rota calculada com recargas suficientes para manter a reserva mínima em cada trecho.'
-        : 'Você chega com a reserva de bateria que definiu, sem precisar recarregar.';
+    if ($reservaPlano < $reservaFinal) {
+        $descricaoPadrao = 'Rota calculada garantindo apenas o mínimo seguro de 10%; a reserva desejada não pôde ser atendida.';
+    } else {
+        $descricaoPadrao = $plano['paradas']
+            ? 'Rota calculada com recargas suficientes para manter a reserva mínima em cada trecho.'
+            : 'Você chega com a reserva de bateria que definiu, sem precisar recarregar.';
+    }
 
     return [
         'erro' => $situacaoFinal === 'inviavel_com_seguranca',
@@ -1187,11 +1321,14 @@ function etripParadasCalcular(array $entrada): array
             ? null : (int) $plano['bateria_final'],
         'trecho_problematico_km' => null,
         'reserva_percentual_efetiva' => $reservaFinal,
+        'reserva_percentual_plano' => $reservaPlano,
         'posto_sugerido_origem' => null,
         'consultas_ocm' => (int) $estat['consultas_ocm'],
         'consultas_ors' => (int) $estat['consultas_ors'],
         'iteracoes' => (int) $estat['iteracoes'],
         'conferencia_rota_real' => (string) $estat['conferencia_rota_real'],
+        'distancia_real_km' => isset($estat['distancia_real_km'])
+            ? round((float) $estat['distancia_real_km'], 1) : null,
         'planos_rejeitados' => $estat['planos_rejeitados'],
         'cidades_rota' => $contexto['cidades'],
     ];

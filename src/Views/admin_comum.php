@@ -64,6 +64,51 @@ function etripUploadLogo($campo)
 }
 
 /**
+ * Recebe um arquivo de imagem do carro, valida o tipo e salva em
+ * assets/img/carrosimg/. Mesmas regras da logo de marca: PNG/JPG/WEBP, até 2 MB.
+ * Retorna o caminho relativo gravado no banco, ou '' quando não há arquivo.
+ */
+function etripUploadImagemCarro($campo)
+{
+    if (!isset($_FILES[$campo]) || !is_array($_FILES[$campo])) {
+        return '';
+    }
+    $arquivo = $_FILES[$campo];
+    if (($arquivo['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+        return '';
+    }
+    if (($arquivo['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK || ($arquivo['size'] ?? 0) > 2 * 1024 * 1024) {
+        throw new Exception('Imagem do carro inválida ou maior que 2 MB.');
+    }
+    if (!is_uploaded_file($arquivo['tmp_name'])) {
+        throw new Exception('Upload inválido.');
+    }
+
+    $detectado = new finfo(FILEINFO_MIME_TYPE);
+    $mime = $detectado->file($arquivo['tmp_name']);
+    $extensoes = [
+        'image/png'  => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+    ];
+    if (!isset($extensoes[$mime])) {
+        throw new Exception('Use uma imagem PNG, JPG ou WEBP.');
+    }
+
+    $destino = dirname(__DIR__, 2) . '/assets/img/carrosimg';
+    if (!is_dir($destino) && !mkdir($destino, 0755, true)) {
+        throw new Exception('Não foi possível criar a pasta de imagens dos carros.');
+    }
+
+    $nome = 'carro-' . bin2hex(random_bytes(8)) . '.' . $extensoes[$mime];
+    if (!move_uploaded_file($arquivo['tmp_name'], $destino . '/' . $nome)) {
+        throw new Exception('Não foi possível salvar a imagem do carro.');
+    }
+
+    return 'assets/img/carrosimg/' . $nome;
+}
+
+/**
  * Imprime os avisos de sucesso/erro das ações do painel.
  */
 function etripAvisosAdmin($mensagem, $erro)

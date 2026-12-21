@@ -127,7 +127,12 @@ $r5 = etripParadasCalcular(entradaTeste($g, 200, 15, postosNosKms($g, [80]), 20)
 linha(resumo($r5));
 foreach ($r5['avisos'] as $a) { linha('  aviso: ' . $a); }
 afirmar($r5['situacao'] === 'inviavel_com_seguranca', 'bateria abaixo do piso bloqueia a viagem');
-afirmar(strpos(implode(' ', $r5['avisos']), 'Recarregue antes de viajar') !== false, 'aviso orienta recarregar antes');
+$textoAvisos5 = implode(' ', $r5['avisos']);
+afirmar(
+    strpos($textoAvisos5, 'Recarregue antes de viajar') !== false
+    || strpos($textoAvisos5, 'Carregue antes de sair') !== false,
+    'aviso orienta recarregar antes'
+);
 
 linha('');
 linha('=== 6) Falha da OCM: fallback local com aviso ===');

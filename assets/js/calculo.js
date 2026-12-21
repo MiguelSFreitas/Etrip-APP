@@ -13,6 +13,7 @@
     var CLASSIFICACAO_TEXTO = {
         seguro: 'Viagem segura',
         com_atencao: 'Viagem com atenção',
+        exige_planejamento_especial: 'Planejamento especial',
         inviavel_com_seguranca: 'Inviável com segurança'
     };
     var DIAS_DESATUALIZADO = 365;
@@ -185,6 +186,7 @@
         var descricao = {
             seguro: 'Rota planejada com reserva suficiente em todos os trechos.',
             com_atencao: 'A viagem é possível, mas exige atenção aos avisos abaixo.',
+            exige_planejamento_especial: 'Esta viagem exigiria muitas paradas; revise o veículo ou o destino.',
             inviavel_com_seguranca: 'Não encontramos um plano que garanta a reserva mínima com segurança.'
         }[classe];
         return { classe: classe, titulo: CLASSIFICACAO_TEXTO[classe], descricao: descricao };
@@ -230,7 +232,10 @@
     }
 
     function seloHtml(selo) {
-        var icone = { seguro: '✓', com_atencao: '!', inviavel_com_seguranca: '×' }[selo.classe];
+        var icone = {
+            seguro: '✓', com_atencao: '!',
+            exige_planejamento_especial: '!', inviavel_com_seguranca: '×'
+        }[selo.classe];
         return '<div class="selo-seguranca selo-seguranca--' + escapar(selo.classe) + '" role="status">' +
             '<span class="selo-seguranca__icone" aria-hidden="true">' + escapar(icone) + '</span>' +
             '<span class="selo-seguranca__texto"><strong>' + escapar(selo.titulo) + '</strong>' +
@@ -379,15 +384,21 @@
         }
         html += '<p class="cartao__texto">' + escapar(estado.descricao || dados.descricao) + '</p>';
 
-        html += '<div class="resultado-dados resultado-dados--resumo">' +
-            dado('Tempo total', numero(dados.tempo_total_min, 0) + ' min') +
-            dado('Distância', numero(dados.distancia_km, 1) + ' km') +
-            dado('Custo estimado', 'R$ ' + numero(dados.custo_estimado, 2)) +
-            dado('Reserva efetiva', numero(dados.reserva_percentual_efetiva, 0) + '%') +
-            dado('Rodagem', numero(dados.duracao_min, 0) + ' min') +
-            dado('Recarga', numero(dados.tempo_carga_min, 0) + ' min') +
-            dado('Informação', FONTE_TEXTO[dados.fonte] || 'Dados locais (aproximados)') +
-            '</div>';
+        // Um plano inviável não tem distância, tempo ou custo confiáveis.
+        // Mostrar zeros aqui passaria a impressão de que a viagem foi calculada.
+        var temNumeros = Number(dados.distancia_km) > 0
+            && estado.selo.classe !== 'inviavel_com_seguranca';
+        if (temNumeros) {
+            html += '<div class="resultado-dados resultado-dados--resumo">' +
+                dado('Tempo total', numero(dados.tempo_total_min, 0) + ' min') +
+                dado('Distância', numero(dados.distancia_km, 1) + ' km') +
+                dado('Custo estimado', 'R$ ' + numero(dados.custo_estimado, 2)) +
+                dado('Reserva efetiva', numero(dados.reserva_percentual_efetiva, 0) + '%') +
+                dado('Rodagem', numero(dados.duracao_min, 0) + ' min') +
+                dado('Recarga', numero(dados.tempo_carga_min, 0) + ' min') +
+                dado('Informação', FONTE_TEXTO[dados.fonte] || 'Dados locais (aproximados)') +
+                '</div>';
+        }
 
         html += listaAvisos(dados);
         html += linhaTempo(dados);
@@ -444,7 +455,7 @@
     function erro(texto) {
         var area = document.getElementById('calculo-erro');
         if (area) {
-            area.textContent = texto || 'Não foi possível calcular agora. Tente de novo.';
+            area.textContent = texto === '' ? '' : (texto || 'Não foi possível calcular agora. Tente de novo.');
         }
     }
 
@@ -662,9 +673,12 @@
             }).then(function (r) {
                 return r.json();
             }).then(function (dados) {
-                if (dados.erro || !dados.titulo) {
-                    throw new Error(dados.erro || 'Não foi possível calcular agora. Tente de novo.');
+                // "Inviável com segurança" também é um resultado: o cartão
+                // mostra os avisos e o posto sugerido, em vez de um erro genérico.
+                if (!dados.titulo) {
+                    throw new Error(dados.descricao || 'Não foi possível calcular agora. Tente de novo.');
                 }
+                erro('');
                 desenharResultado(dados);
                 var alvo = document.getElementById('busca-campo-texto');
                 if (alvo) {

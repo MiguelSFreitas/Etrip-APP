@@ -101,12 +101,15 @@ $cssPagina = [];
                 </p>
                 <p class="campo">
                     <label class="etiqueta" for="marca-logo-caminho">Caminho da logo (opcional)</label>
-                    <input class="entrada" type="text" name="logo_caminho" id="marca-logo-caminho" placeholder="assets/img/marcas/exemplo.png">
+                    <input class="entrada" type="text" name="logo_caminho" id="marca-logo-caminho"
+                           placeholder="assets/img/marcas/exemplo.png"
+                           data-preview="preview-nova-logo" data-inicial="preview-nova-inicial">
                 </p>
                 <p class="campo">
                     <label class="etiqueta" for="marca-logo-arquivo">Ou envie a logo (PNG/JPG/WEBP, até 2 MB)</label>
                     <input class="entrada" type="file" name="logo_arquivo" id="marca-logo-arquivo"
-                           accept="image/png,image/jpeg,image/webp" data-preview="preview-nova-logo" data-inicial="preview-nova-inicial">
+                           accept="image/png,image/jpeg,image/webp" data-preview="preview-nova-logo"
+                           data-inicial="preview-nova-inicial" data-caminho="marca-logo-caminho">
                 </p>
                 <button type="submit" class="botao botao--primario">Salvar marca no banco</button>
             </form>
@@ -180,12 +183,14 @@ $cssPagina = [];
                     </p>
                     <p class="campo">
                         <label class="etiqueta" for="marca-editar-logo">Caminho da logo</label>
-                        <input class="entrada" type="text" name="logo_caminho" id="marca-editar-logo">
+                        <input class="entrada" type="text" name="logo_caminho" id="marca-editar-logo"
+                               data-preview="marca-editar-preview" data-inicial="marca-editar-inicial">
                     </p>
                     <p class="campo">
                         <label class="etiqueta" for="marca-editar-arquivo">Trocar arquivo</label>
                         <input class="entrada" type="file" name="logo_arquivo" id="marca-editar-arquivo"
-                               accept="image/png,image/jpeg,image/webp" data-preview="marca-editar-preview" data-inicial="marca-editar-inicial">
+                               accept="image/png,image/jpeg,image/webp" data-preview="marca-editar-preview"
+                               data-inicial="marca-editar-inicial" data-caminho="marca-editar-logo">
                     </p>
                     <button type="submit" class="botao botao--primario">Salvar marca no banco</button>
                 </form>
